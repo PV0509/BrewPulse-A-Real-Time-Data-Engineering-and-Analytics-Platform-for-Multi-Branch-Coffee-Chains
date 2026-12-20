@@ -1,4 +1,4 @@
-# BrewPulse ☕
+# BrewPulse 
 
 **A real-time data engineering and analytics platform for a multi-branch coffee chain.**
 Data Engineering final project, group **DS-G2**.
