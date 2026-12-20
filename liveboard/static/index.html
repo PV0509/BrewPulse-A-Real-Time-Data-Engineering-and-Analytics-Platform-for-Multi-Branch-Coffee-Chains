@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrewPulse · Live Ops Board</title>
+<style>
+  :root {
+    --bg: #17110d; --panel: #221912; --panel2: #2b2018; --line: #3a2c21;
+    --text: #f4ebe1; --muted: #b8a593; --accent: #e0a458; --accent2: #c8763a;
+    --ok: #7fb77e; --warn: #e9b949; --bad: #e0685a; --info: #8fb3d9;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 22px;
+           border-bottom: 1px solid var(--line); background: linear-gradient(90deg, #2a1c12, #17110d); }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(127,183,126,.7);
+           animation: pulse 1.6s infinite; }
+  .pulse.down { background: var(--bad); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(127,183,126,.6);} 70% { box-shadow: 0 0 0 10px rgba(127,183,126,0);} 100% { box-shadow: 0 0 0 0 rgba(127,183,126,0);} }
+  header .clock { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; padding: 16px 22px 26px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); font-weight: 600; }
+  .kpi { grid-column: span 2; }
+  .kpi .v { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .s { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .span4 { grid-column: span 4; } .span5 { grid-column: span 5; } .span6 { grid-column: span 6; }
+  .span7 { grid-column: span 7; } .span8 { grid-column: span 8; } .span12 { grid-column: span 12; }
+  canvas { width: 100%; height: 190px; display: block; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; }
+  .bar { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; min-width: 80px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .4px; }
+  .high, .OUT { background: rgba(224,104,90,.18); color: var(--bad); }
+  .medium, .LOW { background: rgba(233,185,73,.16); color: var(--warn); }
+  .low, .OK { background: rgba(143,179,217,.16); color: var(--info); }
+  .alerts { max-height: 360px; overflow: auto; }
+  .alert { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .alert .m { margin-top: 3px; color: var(--text); }
+  .alert .meta { color: var(--muted); font-size: 12px; }
+  .new { animation: flash 2.5s ease-out; }
+  @keyframes flash { from { background: rgba(224,164,88,.25);} to { background: transparent;} }
+  .health { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .health div { background: var(--panel2); border-radius: 10px; padding: 10px; }
+  .health b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .health span { color: var(--muted); font-size: 12px; }
+  .muted { color: var(--muted); }
+  footer { color: var(--muted); padding: 0 22px 20px; font-size: 12px; }
+  @media (max-width: 1100px) { .kpi { grid-column: span 4; } .span4,.span5,.span6,.span7,.span8 { grid-column: span 12; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="pulse" id="pulse"></div>
+  <h1>☕ Brew<span>Pulse</span> · Live Ops Board</h1>
+  <div class="muted">6 branches · real-time from PostgreSQL → Debezium → Kafka → ClickHouse</div>
+  <div class="clock" id="clock"></div>
+</header>
+
+<main>
+  <div class="card kpi"><h2>Revenue today</h2><div class="v" id="k-rev">–</div><div class="s" id="k-rev15"></div></div>
+  <div class="card kpi"><h2>Orders today</h2><div class="v" id="k-orders">–</div><div class="s" id="k-rate"></div></div>
+  <div class="card kpi"><h2>Avg ticket</h2><div class="v" id="k-ticket">–</div><div class="s">completed orders</div></div>
+  <div class="card kpi"><h2>Refunds / voids</h2><div class="v" id="k-ref">–</div><div class="s">today</div></div>
+  <div class="card kpi"><h2>Alerts (1h)</h2><div class="v" id="k-alerts">–</div><div class="s" id="k-alerts-s"></div></div>
+  <div class="card kpi"><h2>Pipeline latency</h2><div class="v" id="k-lat">–</div><div class="s">PostgreSQL commit → ClickHouse</div></div>
+
+  <div class="card span8"><h2>Orders per minute · last 30 minutes</h2><canvas id="chart"></canvas></div>
+  <div class="card span4"><h2>Top sellers · last hour</h2><table id="products"></table></div>
+
+  <div class="card span7"><h2>Branch leaderboard · today</h2><table id="branches"></table></div>
+  <div class="card span5"><h2>Anomaly feed</h2><div class="alerts" id="alerts"><div class="muted">Waiting for events…</div></div></div>
+
+  <div class="card span6"><h2>Inventory watch · stock-out risk</h2><table id="stock"></table></div>
+  <div class="card span6"><h2>Data pipeline health</h2>
+    <div class="health">
+      <div><b id="h-conn">–</b><span>Debezium connector</span></div>
+      <div><b id="h-events">–</b><span>CDC events · 5 min</span></div>
+      <div><b id="h-max">–</b><span>max latency · 5 min</span></div>
+      <div><b id="h-recon">–</b><span>reconciliation (PG vs CH)</span></div>
+    </div>
+    <table id="batch" style="margin-top:12px"></table>
+  </div>
+</main>
+<footer>Metabase dashboards: <a style="color:var(--accent)" href="http://localhost:3030" target="_blank">localhost:3030</a> ·
+  Kafka UI: <a style="color:var(--accent)" href="http://localhost:18080" target="_blank">localhost:18080</a> ·
+  Updates every 2 s via Server-Sent Events.</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const usd = (x) => x == null ? '–' : '$' + Number(x).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const int = (x) => x == null ? '–' : Number(x).toLocaleString();
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let seenAlerts = new Set();
+
+setInterval(() => { $('clock').textContent = new Date().toLocaleString('en-GB', {timeZone: 'Asia/Phnom_Penh'}) + ' (Phnom Penh)'; }, 1000);
+
+function drawChart(points) {
+  const c = $('chart'), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  if (!points.length) { g.fillStyle = '#b8a593'; g.fillText('No orders yet', 10, 20); return; }
+  const pad = {l: 34, r: 10, t: 10, b: 22};
+  const max = Math.max(...points.map(p => p.orders), 1);
+  const bw = (w - pad.l - pad.r) / points.length;
+  g.strokeStyle = '#3a2c21'; g.fillStyle = '#b8a593'; g.font = '11px Segoe UI';
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (h - pad.t - pad.b) * i / 4;
+    g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w - pad.r, y); g.stroke();
+    g.fillText(Math.round(max * (1 - i / 4)), 4, y + 4);
+  }
+  points.forEach((p, i) => {
+    const bh = (h - pad.t - pad.b) * p.orders / max;
+    const x = pad.l + i * bw + 2, y = h - pad.b - bh;
+    const grad = g.createLinearGradient(0, y, 0, h - pad.b);
+    grad.addColorStop(0, '#e0a458'); grad.addColorStop(1, '#8a4b22');
+    g.fillStyle = grad; g.fillRect(x, y, Math.max(bw - 4, 2), bh);
+    if (i % 5 === 0 || i === points.length - 1) {
+      g.fillStyle = '#b8a593'; g.fillText(p.minute.slice(11, 16), x, h - 6);
+    }
+  });
+}
+
+function render(d) {
+  const t = d.today || {};
+  $('k-rev').textContent = usd(t.revenue);
+  $('k-rev15').textContent = usd(t.revenue_15m) + ' in the last 15 min';
+  $('k-orders').textContent = int(t.orders);
+  $('k-rate').textContent = int(t.orders_last_min) + ' in the last minute';
+  $('k-ticket').textContent = usd(t.avg_ticket);
+  $('k-ref').textContent = int(t.refunds) + ' / ' + int(t.voids);
+  const ac = d.alert_counts || {};
+  $('k-alerts').textContent = int((ac.high || 0) + (ac.medium || 0) + (ac.low || 0));
+  $('k-alerts-s').innerHTML = `<span class="tag high">${ac.high || 0} high</span> <span class="tag medium">${ac.medium || 0} med</span>`;
+  const p = d.pipeline || {};
+  $('k-lat').textContent = p.avg_latency_ms == null ? '–' : (p.avg_latency_ms / 1000).toFixed(2) + ' s';
+
+  drawChart(d.per_minute || []);
+
+  const maxQ = Math.max(...(d.top_products || []).map(r => r.qty), 1);
+  $('products').innerHTML = '<tr><th>Product</th><th class="num">Qty</th><th></th></tr>' +
+    (d.top_products || []).map(r => `<tr><td>${esc(r.product)}</td><td class="num">${int(r.qty)}</td>
+      <td style="width:40%"><div class="bar"><i style="width:${100 * r.qty / maxQ}%"></i></div></td></tr>`).join('');
+
+  const maxRev = Math.max(...(d.branches || []).map(r => r.revenue || 0), 1);
+  $('branches').innerHTML = '<tr><th>#</th><th>Branch</th><th>City</th><th class="num">Orders</th><th class="num">Revenue</th><th class="num">Last 5 min</th><th></th></tr>' +
+    (d.branches || []).map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.code)}</b> <span class="muted">${esc(r.name)}</span></td>
+      <td>${esc(r.city)}</td><td class="num">${int(r.orders)}</td><td class="num">${usd(r.revenue)}</td><td class="num">${int(r.last_5m)}</td>
+      <td style="width:22%"><div class="bar"><i style="width:${100 * (r.revenue || 0) / maxRev}%"></i></div></td></tr>`).join('');
+
+  const fresh = new Set();
+  $('alerts').innerHTML = (d.alerts || []).length ? d.alerts.map(a => {
+    const id = a.rule + a.at + a.message; fresh.add(id);
+    const cls = seenAlerts.size && !seenAlerts.has(id) ? 'alert new' : 'alert';
+    return `<div class="${cls}"><span class="tag ${esc(a.severity)}">${esc(a.severity.toUpperCase())}</span>
+      <b>${esc(a.rule.replace(/_/g, ' '))}</b> <span class="meta">· ${esc(a.branch_code || '')} · ${esc(a.at)}</span>
+      <div class="m">${esc(a.message)}</div></div>`;
+  }).join('') : '<div class="muted">No alerts yet. Inject one: scripts\\brewpulse.ps1 scenario refund_burst</div>';
+  seenAlerts = fresh;
+
+  $('stock').innerHTML = '<tr><th>Branch</th><th>Ingredient</th><th class="num">On hand</th><th class="num">Reorder at</th><th>Status</th><th class="num">Runs out in</th></tr>' +
+    ((d.stock || []).length ? d.stock.map(s => `<tr><td>${esc(s.branch_code)}</td><td>${esc(s.ingredient_name)}</td>
+      <td class="num">${int(s.on_hand)} ${esc(s.unit)}</td><td class="num">${int(s.reorder_point)}</td>
+      <td><span class="tag ${esc(s.stock_status)}">${esc(s.stock_status)}</span></td>
+      <td class="num">${s.minutes_to_stockout == null ? '–' : int(s.minutes_to_stockout) + ' min'}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">All ingredients comfortably stocked.</td></tr>');
+
+  $('h-conn').textContent = p.connector || '–';
+  $('h-conn').style.color = p.connector === 'RUNNING' ? 'var(--ok)' : 'var(--bad)';
+  $('h-events').textContent = int(p.events_5m);
+  $('h-max').textContent = p.max_latency_ms == null ? '–' : (p.max_latency_ms / 1000).toFixed(2) + ' s';
+  const rc = d.recon || {};
+  $('h-recon').textContent = `${rc.match || 0} ✓ / ${rc.drift || 0} ✗`;
+  $('h-recon').style.color = (rc.drift || 0) ? 'var(--warn)' : 'var(--ok)';
+  $('batch').innerHTML = '<tr><th>Batch step</th><th>Status</th><th>At</th><th>Result</th></tr>' +
+    (d.batch || []).map(b => `<tr><td>${esc(b.step)}</td><td>${esc(b.status)}</td><td>${esc(b.at)}</td>
+      <td style="white-space:normal">${esc(b.message)}</td></tr>`).join('');
+  $('pulse').classList.toggle('down', !(p.seconds_since_event != null && p.seconds_since_event < 30));
+}
+
+function connect() {
+  const es = new EventSource('/api/stream');
+  es.onmessage = (e) => render(JSON.parse(e.data));
+  es.addEventListener('problem', (e) => console.warn('snapshot problem', e.data));
+  es.onerror = () => { $('pulse').classList.add('down'); };
+}
+fetch('/api/snapshot').then(r => r.json()).then(render).catch(() => {});
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "name": "brewpulse-postgres-source",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "debezium",
+    "database.password": "${DEBEZIUM_PASSWORD}",
+    "database.dbname": "${POSTGRES_DB}",
+    "topic.prefix": "brewpulse",
+    "plugin.name": "pgoutput",
+    "slot.name": "brewpulse_slot",
+    "publication.name": "brewpulse_pub",
+    "publication.autocreate.mode": "disabled",
+    "snapshot.mode": "initial",
+    "schema.include.list": "public",
+    "table.include.list": "public.branches,public.products,public.ingredients,public.orders,public.order_items,public.inventory_levels,public.inventory_movements",
+    "decimal.handling.mode": "string",
+    "time.precision.mode": "adaptive_time_microseconds",
+    "tombstones.on.delete": "true",
+    "include.schema.changes": "false",
+    "heartbeat.interval.ms": "10000",
+    "topic.creation.default.replication.factor": "1",
+    "topic.creation.default.partitions": "1",
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}
