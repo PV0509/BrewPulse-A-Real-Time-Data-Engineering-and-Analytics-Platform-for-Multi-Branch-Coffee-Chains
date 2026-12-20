@@ -88,6 +88,24 @@ The Docker image builds the frontend itself (multi-stage `Dockerfile`), so you d
 
 If the API can't be reached, the board switches to its demo feed by itself and shows a banner saying so.
 
+## Logins and roles
+
+The Live Ops Board needs a login. All demo accounts use the password in `DEMO_USER_PASSWORD` (`.env`). Run `.\scripts\brewpulse.ps1 users` to list them.
+
+| Role | Account | Can do |
+|---|---|---|
+| Head manager (main branch) | `head.manager` | Every branch: live board, read-only query console, delete orders, all reports |
+| Branch manager (one per branch) | `manager.<branch>` e.g. `manager.rvf` | Own branch only: live board, read-only query console, delete orders (a reason is required), branch report |
+| Seller | `seller.<branch>` | Own branch's live board only. No query console, no Orders tab, no reports |
+
+Branch codes: `bkk1 rvf ttp srp btb kpt`.
+
+The rules are enforced in three places, not just the UI: the API checks `common/roles.py`, Postgres only lets the app delete through `delete_order()` (which re-checks role and branch and keeps a full copy in `order_deletions`), and the query console connects to ClickHouse as a read-only user whose row policies hide other branches.
+
+## Daily reports (21:00)
+
+The `reports` service builds an end-of-day report with charts every day at 21:00: one for the whole chain and one per branch. Managers read them in the **Reports** tab. To build one now, run `.\scripts\brewpulse.ps1 report`. To rebuild a past day, run `.\scripts\brewpulse.ps1 report 2026-12-19`. The files go to `reports_out/`.
+
 ## Design notes
 
 - **Lambda-style hybrid.** The speed layer (`rt_*`, from CDC) and the batch layer (`fact_*`, from cleaned exports) meet in the `v_sales` view, so every dashboard sees one sales table.

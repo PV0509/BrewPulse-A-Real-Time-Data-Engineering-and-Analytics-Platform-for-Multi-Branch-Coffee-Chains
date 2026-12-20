@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrewPulse chain · Daily report · 20 Dec 2026</title>
+<style>
+:root { --ink:#2b2118; --muted:#8a7b6f; --line:#eee5dc; --bg:#faf7f3; --card:#fff; --accent:#d9772f; --ok:#2f9a62; --bad:#c8453a; --warn:#b7871b; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-font-smoothing:antialiased; }
+main { max-width: 1000px; margin: 0 auto; padding: 28px 24px 40px; }
+.muted { color: var(--muted); } .bad { color: var(--bad); } .ok { color: var(--ok); }
+code { font: 12px "JetBrains Mono", ui-monospace, monospace; background:#f4ede6; padding:1px 6px; border-radius:5px; }
+
+.hero { display:grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items:center; padding: 22px 26px; border-radius: 20px;
+  background: linear-gradient(120deg, #2b1d14, #4a2e1c 60%, #6b3f20); color:#fbefe3; box-shadow: 0 14px 40px rgba(60,35,15,.18); }
+.brand { display:flex; gap:10px; align-items:center; }
+.brand .logo { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:20px; background: linear-gradient(135deg,#ffc477,#d9772f); }
+.brand b { font-size:17px; letter-spacing:-.3px; display:block; } .brand b span { color:#ffbf72; } .brand small { color:#d7bfa9; font-size:11.5px; }
+.hero h1 { margin:0; font-size:26px; letter-spacing:-.6px; } .hero p { margin:2px 0 0; color:#e3cdb8; }
+.hero-meta { text-align:right; color:#d7bfa9; font-size:12px; }
+
+.summary { display:grid; grid-template-columns: 1.55fr 1fr; gap:16px; margin-top:18px; }
+.kpis { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; }
+.kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+.kpi-t { color:var(--muted); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.7px; }
+.kpi-v { font-size:24px; font-weight:800; letter-spacing:-.6px; margin:2px 0 6px; font-variant-numeric: tabular-nums; }
+.kpi-n { color:var(--muted); font-size:12px; margin-top:6px; }
+.chip { display:inline-block; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+.chip.up { background:#e3f4ea; color:var(--ok); } .chip.down { background:#fbe6e3; color:var(--bad); } .chip.flat { background:#f1ece6; color:var(--muted); }
+.highlights { background: #fff8ef; border:1px solid #f3dfc5; border-radius:14px; padding:14px 18px; }
+.highlights h3 { margin:0 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.7px; color:var(--accent); }
+.highlights ul { margin:0; padding-left:18px; } .highlights li { margin:6px 0; }
+
+section { margin-top: 26px; break-inside: avoid; }
+h2 { display:flex; align-items:center; gap:10px; font-size:17px; margin:0 0 10px; letter-spacing:-.2px; }
+h2 span { font-size:11px; font-weight:800; color:#fff; background:var(--accent); border-radius:6px; padding:2px 6px; }
+h3 { font-size:13px; margin: 0 0 10px; color: var(--ink); }
+.panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px; }
+.panel + h3, .panel h3 + table { margin-top: 0; }
+.two { display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:start; }
+.two-sec { display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:start; }
+.two-sec .panel { min-height: 100%; }
+
+svg.chart { width:100%; height:auto; display:block; }
+svg .ax { fill: var(--muted); font-size: 11px; } svg .lb { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
+svg .val { fill: var(--ink); font-size: 12px; font-weight: 700; } svg .peak { fill: var(--accent); font-size: 12px; font-weight: 700; }
+svg .donut-v { fill: var(--ink); font-size: 17px; font-weight: 800; }
+.legend-row { display:flex; gap:18px; color:var(--muted); font-size:12px; margin-bottom:6px; }
+.sw { display:inline-block; width:18px; height:0; vertical-align:middle; margin-right:6px; border-top:3px solid var(--accent); }
+.sw.typical { border-top:2px dashed #b8aa9c; }
+.mixes { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+.mix svg.donut { width: 150px; height:150px; display:block; margin: 0 auto 8px; }
+ul.legend { list-style:none; margin:0; padding:0; font-size:12.5px; }
+ul.legend li { display:flex; align-items:center; gap:7px; padding:3px 0; border-bottom:1px dashed var(--line); }
+ul.legend li:last-child { border-bottom:0; } ul.legend i { width:9px; height:9px; border-radius:3px; flex:none; }
+ul.legend b { margin-left:auto; font-variant-numeric: tabular-nums; }
+
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { text-align:left; color:var(--muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:.5px; padding:6px 8px; border-bottom:1px solid var(--line); }
+td { padding:8px; border-bottom:1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom:0; }
+.r { text-align:right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sub { font-size: 11.5px; margin-left: 15px; } .l { text-align:left; }
+.dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+.sev { font-size:10.5px; font-weight:800; text-transform:uppercase; padding:2px 7px; border-radius:999px; letter-spacing:.4px; }
+.sev.high { background:#fbe6e3; color:var(--bad); } .sev.medium { background:#fbf1d9; color:var(--warn); } .sev.low { background:#e6eef9; color:#3d6fa8; }
+.rules { display:flex; flex-wrap:wrap; gap:10px; margin-bottom: 12px; }
+.rule { display:flex; align-items:baseline; gap:6px; padding:8px 12px; background:#faf6f1; border:1px solid var(--line); border-radius:12px; }
+.rule b { font-size:18px; } .rule span { color: var(--muted); font-size:12.5px; } .rule em { font-style:normal; font-size:11.5px; font-weight:700; }
+.calm { color: var(--muted); margin: 4px 0; }
+.panel h3:not(:first-child) { margin-top: 18px; }
+.quiet .facts { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; }
+.facts div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
+.facts b { display:block; font-size:22px; } .facts span { color: var(--muted); font-size:12.5px; }
+footer { margin-top: 30px; color: var(--muted); font-size: 12px; text-align:center; }
+
+@media (max-width: 820px) {
+  .hero { grid-template-columns: 1fr; } .hero-meta { text-align:left; }
+  .summary, .two, .two-sec, .mixes, .quiet .facts { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+}
+@media print {
+  body { background:#fff; } main { padding: 0; } .hero { box-shadow:none; }
+  section, .panel, .kpi { break-inside: avoid; }
+}
+</style></head>
+<body><main>
+  <header class="hero">
+    <div class="brand"><div class="logo">☕</div><div><b>Brew<span>Pulse</span></b><small>Daily report</small></div></div>
+    <div class="hero-main">
+      <h1>BrewPulse chain</h1>
+      <p>Sunday 20 December 2026 · business day closes 21:00 Phnom Penh time</p>
+    </div>
+    <div class="hero-meta">Generated from made-up sample numbers<br>All 6 branches</div>
+  </header>
+
+  <section class="summary">
+    <div class="kpis"><div class="kpi"><div class="kpi-t">Revenue</div><div class="kpi-v">$10,626.00</div><span class="chip up">▲ 9.9% vs last Sun</span></div><div class="kpi"><div class="kpi-t">Orders</div><div class="kpi-v">2,300</div><span class="chip up">▲ 9.9% vs last Sun</span></div><div class="kpi"><div class="kpi-t">Average ticket</div><div class="kpi-v">$4.62</div><span class="chip flat">● 0.0% vs last Sun</span></div><div class="kpi"><div class="kpi-t">Gross profit</div><div class="kpi-v">$6,800.64</div><span class="chip up">▲ 9.9% vs last Sun</span><div class=kpi-n>64% margin</div></div><div class="kpi"><div class="kpi-t">Items sold</div><div class="kpi-v">3,910</div><span class="chip up">▲ 6.4% vs yesterday</span></div><div class="kpi"><div class="kpi-t">Refunds + voids</div><div class="kpi-v">19</div><span class="chip down">▲ 11.8% vs yesterday</span><div class=kpi-n>12 refunds · 7 voids</div></div></div>
+    <div class="highlights"><h3>Today in brief</h3><ul><li>Revenue was <b>$10,626.00</b>, up <b>9.9%</b> on last Sunday.</li><li>The busiest hour was <b>07:00–08:00</b> ($2,725).</li><li><b>BKK1 Flagship</b> led the chain with $2,698 (25% of sales).</li><li>Best seller: <b>Iced Latte</b> (420 sold).</li><li><b class='bad'>2 high-severity alerts</b> need a look (see Risk).</li><li><b class='bad'>1 ingredient is out of stock</b>.</li><li>1 order was deleted by a manager.</li></ul></div>
+  </section>
+
+  
+        <section><h2><span>01</span>Branches</h2>
+          <div class="two"><div class="panel"><svg viewBox="0 0 440 208" class="chart" role="img"><text x="118" y="18" text-anchor="end" class="lb">BKK1</text><text x="118" y="31" text-anchor="end" class="ax">586 orders</text><rect x="128" y="8" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="8" width="242.0" height="14" rx="7" fill="#d9772f"/><text x="436" y="19" text-anchor="end" class="val">$2,698</text><text x="118" y="52" text-anchor="end" class="lb">RVF</text><text x="118" y="65" text-anchor="end" class="ax">539 orders</text><rect x="128" y="42" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="42" width="222.7" height="14" rx="7" fill="#3f9f95"/><text x="436" y="53" text-anchor="end" class="val">$2,483</text><text x="118" y="86" text-anchor="end" class="lb">SRP</text><text x="118" y="99" text-anchor="end" class="ax">387 orders</text><rect x="128" y="76" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="76" width="159.7" height="14" rx="7" fill="#4f8fd0"/><text x="436" y="87" text-anchor="end" class="val">$1,781</text><text x="118" y="120" text-anchor="end" class="lb">TTP</text><text x="118" y="133" text-anchor="end" class="ax">383 orders</text><rect x="128" y="110" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="110" width="158.3" height="14" rx="7" fill="#d0525e"/><text x="436" y="121" text-anchor="end" class="val">$1,765</text><text x="118" y="154" text-anchor="end" class="lb">BTB</text><text x="118" y="167" text-anchor="end" class="ax">203 orders</text><rect x="128" y="144" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="144" width="83.8" height="14" rx="7" fill="#9a72cf"/><text x="436" y="155" text-anchor="end" class="val">$934</text><text x="118" y="188" text-anchor="end" class="lb">KPT</text><text x="118" y="201" text-anchor="end" class="ax">200 orders</text><rect x="128" y="178" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="178" width="82.8" height="14" rx="7" fill="#7fa63a"/><text x="436" y="189" text-anchor="end" class="val">$923</text></svg></div><div class="panel"><table><thead><tr><th class="l">Branch</th><th class="r">Revenue</th><th class="r">vs last week</th><th class="r">Orders</th><th class="r">Avg ticket</th></tr></thead><tbody><tr><td class="l"><span class="dot" style="background:#d9772f"></span><b>BKK1</b><div class="muted sub">BKK1 Flagship</div></td><td class="r">$2,698</td><td class="r"><span class="chip down">▼ 0.8%</span></td><td class="r">586</td><td class="r">$4.60</td></tr><tr><td class="l"><span class="dot" style="background:#3f9f95"></span><b>RVF</b><div class="muted sub">Riverside</div></td><td class="r">$2,483</td><td class="r"><span class="chip up">▲ 16.2%</span></td><td class="r">539</td><td class="r">$4.60</td></tr><tr><td class="l"><span class="dot" style="background:#4f8fd0"></span><b>SRP</b><div class="muted sub">Siem Reap Old Market</div></td><td class="r">$1,781</td><td class="r"><span class="chip down">▼ 5.6%</span></td><td class="r">387</td><td class="r">$4.60</td></tr><tr><td class="l"><span class="dot" style="background:#d0525e"></span><b>TTP</b><div class="muted sub">Toul Tom Poung</div></td><td class="r">$1,765</td><td class="r"><span class="chip down">▼ 2.6%</span></td><td class="r">383</td><td class="r">$4.60</td></tr><tr><td class="l"><span class="dot" style="background:#9a72cf"></span><b>BTB</b><div class="muted sub">Battambang Centre</div></td><td class="r">$934</td><td class="r"><span class="chip up">▲ 10.1%</span></td><td class="r">203</td><td class="r">$4.60</td></tr><tr><td class="l"><span class="dot" style="background:#7fa63a"></span><b>KPT</b><div class="muted sub">Kampot Riverside</div></td><td class="r">$923</td><td class="r"><span class="chip down">▼ 3.5%</span></td><td class="r">200</td><td class="r">$4.60</td></tr></tbody></table></div></div>
+        </section>
+
+  <section><h2><span>02</span>Sales through the day</h2>
+    <div class="panel">
+      <div class="legend-row"><span><i class="sw today"></i>Today</span><span><i class="sw typical"></i>Typical Sunday (average of the last 4)</span></div>
+      <svg viewBox="0 0 880 250" class="chart" role="img" aria-label="Revenue by hour"><defs><linearGradient id="todayFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f2a541" stop-opacity="0.38"/><stop offset="100%" stop-color="#f2a541" stop-opacity="0.02"/></linearGradient></defs><line x1="52" x2="864" y1="220.0" y2="220.0" stroke="#efe7df"/><text x="44" y="224.0" text-anchor="end" class="ax">$0</text><line x1="52" x2="864" y1="179.6" y2="179.6" stroke="#efe7df"/><text x="44" y="183.6" text-anchor="end" class="ax">$1.0k</text><line x1="52" x2="864" y1="139.2" y2="139.2" stroke="#efe7df"/><text x="44" y="143.2" text-anchor="end" class="ax">$2.0k</text><line x1="52" x2="864" y1="98.8" y2="98.8" stroke="#efe7df"/><text x="44" y="102.8" text-anchor="end" class="ax">$3.0k</text><line x1="52" x2="864" y1="58.4" y2="58.4" stroke="#efe7df"/><text x="44" y="62.4" text-anchor="end" class="ax">$4.0k</text><line x1="52" x2="864" y1="18.0" y2="18.0" stroke="#efe7df"/><text x="44" y="22.0" text-anchor="end" class="ax">$5.0k</text><text x="52.0" y="242" text-anchor="middle" class="ax">06:00</text><text x="160.3" y="242" text-anchor="middle" class="ax">08:00</text><text x="268.5" y="242" text-anchor="middle" class="ax">10:00</text><text x="376.8" y="242" text-anchor="middle" class="ax">12:00</text><text x="485.1" y="242" text-anchor="middle" class="ax">14:00</text><text x="593.3" y="242" text-anchor="middle" class="ax">16:00</text><text x="701.6" y="242" text-anchor="middle" class="ax">18:00</text><text x="809.9" y="242" text-anchor="middle" class="ax">20:00</text><polygon points="52.0,220.0 52.0,192.6 106.1,109.9 160.3,136.0 214.4,138.3 268.5,166.7 322.7,185.5 376.8,190.3 430.9,189.8 485.1,168.7 539.2,132.5 593.3,140.3 647.5,171.6 701.6,189.4 755.7,189.2 809.9,185.8 864.0,189.0 864.0,220.0" fill="url(#todayFill)"/><polyline points="52.0,189.0 106.1,126.9 160.3,126.9 214.4,146.3 268.5,173.5 322.7,189.0 376.8,189.0 430.9,189.0 485.1,173.5 539.2,146.3 593.3,146.3 647.5,173.5 701.6,189.0 755.7,189.0 809.9,189.0 864.0,189.0" fill="none" stroke="#b8aa9c" stroke-width="2" stroke-dasharray="5 5" stroke-linejoin="round"/><polyline points="52.0,192.6 106.1,109.9 160.3,136.0 214.4,138.3 268.5,166.7 322.7,185.5 376.8,190.3 430.9,189.8 485.1,168.7 539.2,132.5 593.3,140.3 647.5,171.6 701.6,189.4 755.7,189.2 809.9,185.8 864.0,189.0" fill="none" stroke="#d9772f" stroke-width="2.6" stroke-linejoin="round"/><circle cx="106.1" cy="109.9" r="4.5" fill="#fff" stroke="#d9772f" stroke-width="2.4"/><text x="114.1" y="101.9" text-anchor="start" class="peak">Peak 07:00 · $2.7k</text></svg>
+    </div>
+  </section>
+
+  <section><h2><span>03</span>What sold</h2>
+    <div class="two">
+      <div class="panel"><h3>Top products by revenue</h3><svg viewBox="0 0 440 276" class="chart" role="img"><text x="118" y="18" text-anchor="end" class="lb">Iced Latte</text><text x="118" y="31" text-anchor="end" class="ax">420 sold</text><rect x="128" y="8" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="8" width="242.0" height="14" rx="7" fill="#d9772f"/><text x="436" y="19" text-anchor="end" class="val">$1,848</text><text x="118" y="52" text-anchor="end" class="lb">Khmer Iced Coffee</text><text x="118" y="65" text-anchor="end" class="ax">378 sold</text><rect x="128" y="42" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="42" width="217.8" height="14" rx="7" fill="#d9772f"/><text x="436" y="53" text-anchor="end" class="val">$1,663</text><text x="118" y="86" text-anchor="end" class="lb">Cappuccino</text><text x="118" y="99" text-anchor="end" class="ax">336 sold</text><rect x="128" y="76" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="76" width="193.6" height="14" rx="7" fill="#d9772f"/><text x="436" y="87" text-anchor="end" class="val">$1,478</text><text x="118" y="120" text-anchor="end" class="lb">Matcha Latte</text><text x="118" y="133" text-anchor="end" class="ax">294 sold</text><rect x="128" y="110" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="110" width="169.4" height="14" rx="7" fill="#d9772f"/><text x="436" y="121" text-anchor="end" class="val">$1,294</text><text x="118" y="154" text-anchor="end" class="lb">Americano</text><text x="118" y="167" text-anchor="end" class="ax">252 sold</text><rect x="128" y="144" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="144" width="145.2" height="14" rx="7" fill="#d9772f"/><text x="436" y="155" text-anchor="end" class="val">$1,109</text><text x="118" y="188" text-anchor="end" class="lb">Caramel Frappe</text><text x="118" y="201" text-anchor="end" class="ax">210 sold</text><rect x="128" y="178" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="178" width="121.0" height="14" rx="7" fill="#d9772f"/><text x="436" y="189" text-anchor="end" class="val">$924</text><text x="118" y="222" text-anchor="end" class="lb">Croissant</text><text x="118" y="235" text-anchor="end" class="ax">168 sold</text><rect x="128" y="212" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="212" width="96.8" height="14" rx="7" fill="#d9772f"/><text x="436" y="223" text-anchor="end" class="val">$739</text><text x="118" y="256" text-anchor="end" class="lb">Passion Soda</text><text x="118" y="269" text-anchor="end" class="ax">126 sold</text><rect x="128" y="246" width="242" height="14" rx="7" fill="#efe7df"/><rect x="128" y="246" width="72.6" height="14" rx="7" fill="#d9772f"/><text x="436" y="257" text-anchor="end" class="val">$554</text></svg></div>
+      <div class="panel mixes">
+        <div class="mix"><svg viewBox="0 0 180 180" class="donut" role="img"><path d="M90.00,4.00 A86.0,86.0 0 1 1 60.03,170.61 L69.09,146.24 A60.0,60.0 0 1 0 90.00,30.00 Z" fill="#d9772f"/><path d="M59.07,170.24 A86.0,86.0 0 0 1 5.65,106.75 L31.15,101.68 A60.0,60.0 0 0 0 68.42,145.98 Z" fill="#3f9f95"/><path d="M5.45,105.73 A86.0,86.0 0 0 1 13.85,50.04 L36.87,62.12 A60.0,60.0 0 0 0 31.01,100.98 Z" fill="#d0525e"/><path d="M14.33,49.12 A86.0,86.0 0 0 1 43.01,17.97 L57.22,39.75 A60.0,60.0 0 0 0 37.21,61.48 Z" fill="#4f8fd0"/><path d="M43.88,17.41 A86.0,86.0 0 0 1 69.69,6.43 L75.83,31.70 A60.0,60.0 0 0 0 57.82,39.36 Z" fill="#9a72cf"/><path d="M70.69,6.20 A86.0,86.0 0 0 1 88.97,4.01 L89.28,30.00 A60.0,60.0 0 0 0 76.53,31.53 Z" fill="#7fa63a"/><text x="90.0" y="88.0" text-anchor="middle" class="donut-v">$11.1k</text><text x="90.0" y="106.0" text-anchor="middle" class="ax">by category</text></svg><ul class="legend"><li><i style="background:#d9772f"></i><span>Coffee</span><b>56%</b></li><li><i style="background:#3f9f95"></i><span>Tea</span><b>16%</b></li><li><i style="background:#d0525e"></i><span>Frappe</span><b>11%</b></li><li><i style="background:#4f8fd0"></i><span>Bakery</span><b>8%</b></li><li><i style="background:#9a72cf"></i><span>Soda</span><b>5%</b></li><li><i style="background:#7fa63a"></i><span>Food</span><b>4%</b></li></ul></div>
+        <div class="mix"><svg viewBox="0 0 180 180" class="donut" role="img"><path d="M90.00,4.00 A86.0,86.0 0 0 1 140.57,159.56 L125.28,138.53 A60.0,60.0 0 0 0 90.00,30.00 Z" fill="#d9772f"/><path d="M139.73,160.16 A86.0,86.0 0 0 1 10.10,121.82 L34.26,112.20 A60.0,60.0 0 0 0 124.69,138.95 Z" fill="#3f9f95"/><path d="M9.73,120.86 A86.0,86.0 0 0 1 17.16,44.28 L39.18,58.10 A60.0,60.0 0 0 0 34.00,111.53 Z" fill="#d0525e"/><path d="M17.71,43.41 A86.0,86.0 0 0 1 59.36,9.64 L68.62,33.94 A60.0,60.0 0 0 0 39.57,57.49 Z" fill="#4f8fd0"/><path d="M60.32,9.28 A86.0,86.0 0 0 1 88.97,4.01 L89.28,30.00 A60.0,60.0 0 0 0 69.29,33.69 Z" fill="#9a72cf"/><text x="90.0" y="88.0" text-anchor="middle" class="donut-v">$10.7k</text><text x="90.0" y="106.0" text-anchor="middle" class="ax">by payment</text></svg><ul class="legend"><li><i style="background:#d9772f"></i><span>ABA QR</span><b>40%</b></li><li><i style="background:#3f9f95"></i><span>Cash</span><b>29%</b></li><li><i style="background:#d0525e"></i><span>Card</span><b>15%</b></li><li><i style="background:#4f8fd0"></i><span>Delivery app</span><b>10%</b></li><li><i style="background:#9a72cf"></i><span>Wing</span><b>6%</b></li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section><h2><span>04</span>Risk &amp; anomalies</h2><div class="panel"><div class="rules"><div class="rule"><b>1</b><span>Refund burst</span><em class=bad>1 high</em></div><div class="rule"><b>1</b><span>Impossible travel</span><em class=bad>1 high</em></div><div class="rule"><b>3</b><span>Heavy discount</span></div><div class="rule"><b>5</b><span>Low stock</span></div></div><table><thead><tr><th class="l">Severity</th><th class="l">Time</th><th class="l">Branch</th><th class="l">Rule</th><th class="l">What happened</th></tr></thead><tbody><tr><td class="l"><span class="sev high">high</span></td><td class="l">19:42</td><td class="l">RVF</td><td class="l">Refund burst</td><td class="l">RVF: employee Dara Sok issued 4 refunds in 10 minutes ($38.50)</td></tr><tr><td class="l"><span class="sev high">high</span></td><td class="l">14:05</td><td class="l">SRP</td><td class="l">Impossible travel</td><td class="l">Card BP001245 used at BKK1 and SRP 4 minutes apart (314 km)</td></tr><tr><td class="l"><span class="sev medium">medium</span></td><td class="l">11:18</td><td class="l">BKK1</td><td class="l">Heavy discount</td><td class="l">BKK1: 55% discount on an order of $24.80</td></tr><tr><td class="l"><span class="sev medium">medium</span></td><td class="l">09:31</td><td class="l">TTP</td><td class="l">Low stock</td><td class="l">TTP: Fresh milk below reorder point (1,420 ml left)</td></tr></tbody></table><h3>Orders deleted by managers</h3><table><thead><tr><th class="l">Time</th><th class="l">Order</th><th class="l">Branch</th><th class="r">Total</th><th class="l">Reason</th><th class="l">Deleted by</th></tr></thead><tbody><tr><td class="l">16:20</td><td class="l"><code>RVF-20261220-0412</code></td><td class="l">RVF</td><td class="r">$9.40</td><td class="l">Test order entered during staff training</td><td class="l">Rithy Meas</td></tr></tbody></table></div></section>
+
+  <section class="two-sec">
+    <div><h2><span>05</span>Stock to reorder</h2><div class="panel"><table><thead><tr><th class="l">Status</th><th class="l">Branch</th><th class="l">Ingredient</th><th class="r">On hand</th><th class="r">Reorder at</th><th class="r">Order</th></tr></thead><tbody><tr><td class="l"><span class="sev high">OUT</span></td><td class="l">KPT</td><td class="l">Croissant</td><td class="r">0 pcs</td><td class="r">20 pcs</td><td class="r">60 pcs</td></tr><tr><td class="l"><span class="sev medium">LOW</span></td><td class="l">TTP</td><td class="l">Fresh milk</td><td class="r">1,420 ml</td><td class="r">4,000 ml</td><td class="r">12,000 ml</td></tr><tr><td class="l"><span class="sev medium">LOW</span></td><td class="l">BKK1</td><td class="l">Coffee beans</td><td class="r">880 g</td><td class="r">1,500 g</td><td class="r">5,000 g</td></tr></tbody></table></div></div>
+    <div><h2><span>06</span>Team</h2><div class="panel"><table><thead><tr><th class="l">Staff</th><th class="l">Branch</th><th class="r">Orders</th><th class="r">Revenue</th><th class="r">Refunds / voids</th></tr></thead><tbody><tr><td class="l"><b>Sokha Chan</b> <span class='muted'>manager</span></td><td class="l">BKK1</td><td class="r">182</td><td class="r">$837</td><td class="r"><span class="">1 / 0</span></td></tr><tr><td class="l"><b>Dara Sok</b> <span class='muted'>barista</span></td><td class="l">RVF</td><td class="r">171</td><td class="r">$787</td><td class="r"><span class="bad">5 / 1</span></td></tr><tr><td class="l"><b>Vanna Kim</b> <span class='muted'>shift lead</span></td><td class="l">TTP</td><td class="r">149</td><td class="r">$685</td><td class="r"><span class="">0 / 1</span></td></tr><tr><td class="l"><b>Pisey Ly</b> <span class='muted'>barista</span></td><td class="l">SRP</td><td class="r">132</td><td class="r">$607</td><td class="r"><span class="">1 / 0</span></td></tr></tbody></table></div></div>
+  </section>
+
+  
+        <section class="quiet"><h2><span>07</span>Data quality</h2>
+          <div class="facts">
+            <div><b class="ok">84 / 84</b>
+                 <span>branch-days where PostgreSQL and the warehouse agree</span></div>
+            <div><b>3,418</b><span>messy rows fixed or quarantined by the batch pipeline today</span></div>
+            <div><b>112,540</b><span>change events streamed today (Debezium → Kafka → ClickHouse)</span></div>
+          </div>
+        </section>
+
+  <footer>BrewPulse · generated automatically every day at 21:00 from the live warehouse (ClickHouse) and the POS database.
+  Figures include completed orders only; refunds and voids are counted separately.</footer>
+</main></body></html>

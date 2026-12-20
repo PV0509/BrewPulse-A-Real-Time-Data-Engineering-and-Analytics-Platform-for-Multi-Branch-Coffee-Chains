@@ -3,7 +3,8 @@
 #
 #   POS simulator ──> PostgreSQL ──(WAL)──> Debezium ──> Kafka ──> stream processor ──┐
 #                                                                  (anomaly engine)   ├──> ClickHouse ──> Metabase
-#   historical CSV exports ──> batch pipeline (clean, SCD2, reconcile) ───────────────┘          └──> Live Ops Board
+#   historical CSV exports ──> batch pipeline (clean, SCD2, reconcile) ───────────────┘          ├──> Live Ops Board (logins)
+#                                                                                                └──> 21:00 daily reports
 #
 # Start everything:   docker compose up -d --build      (or scripts/brewpulse.ps1 up)
 # =============================================================================
@@ -21,6 +22,7 @@ x-python: &python
     CLICKHOUSE_PORT: "8123"
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     CONNECT_URL: http://connect:8083
+    REPORTS_DIR: /app/reports_out
   networks: [brewpulse]
 
 services:
@@ -169,6 +171,8 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
+        n=0; until clickhouse-client --host clickhouse --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD" -q "SELECT 1" >/dev/null 2>&1;
+        do n=$$((n+1)); [ $$n -ge 60 ] && echo "clickhouse not reachable" && exit 1; echo "waiting for clickhouse"; sleep 2; done;
         for f in /schema/*.sql; do echo "applying $$f";
         clickhouse-client --host clickhouse --user "$$CLICKHOUSE_USER" --password "$$CLICKHOUSE_PASSWORD" --multiquery < "$$f" || exit 1;
         done; echo "warehouse schema ready"
@@ -210,13 +214,34 @@ services:
   # ---------------------------------------------------------------------------
   # Consumption: Live Ops Board + Metabase (auto-provisioned dashboards)
   # ---------------------------------------------------------------------------
+  # Logins and permissions: app tables, delete_order(), the app's Postgres role and the
+  # read-only ClickHouse query users with branch row policies. Idempotent; runs then exits.
+  app-init:
+    <<: *python
+    container_name: brewpulse-app-init
+    restart: "no"
+    command: ["python", "-m", "access.setup"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      clickhouse-init: {condition: service_completed_successfully}
+
   liveboard:
     <<: *python
     container_name: brewpulse-liveboard
     command: ["uvicorn", "liveboard.app:app", "--host", "0.0.0.0", "--port", "8050"]
     ports: ["127.0.0.1:8050:8050"]
+    volumes: [reports_data:/app/reports_out]
     depends_on:
-      clickhouse-init: {condition: service_completed_successfully}
+      app-init: {condition: service_completed_successfully}
+
+  # End-of-day reports (chain + one per branch) every evening at REPORT_TIME.
+  reports:
+    <<: *python
+    container_name: brewpulse-reports
+    command: ["python", "-m", "reports.scheduler"]
+    volumes: [reports_data:/app/reports_out]
+    depends_on:
+      app-init: {condition: service_completed_successfully}
 
   metabase:
     image: metabase/metabase:v0.54.1
@@ -255,6 +280,7 @@ volumes:
   kafka_data: {name: brewpulse-kafka-data}
   ch_data: {name: brewpulse-ch-data}
   mb_data: {name: brewpulse-metabase-data}
+  reports_data: {name: brewpulse-reports}
 
 networks:
   brewpulse: {name: brewpulse}

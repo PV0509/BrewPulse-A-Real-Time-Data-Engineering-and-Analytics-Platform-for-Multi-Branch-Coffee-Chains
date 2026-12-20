@@ -1,5 +1,5 @@
 # One image for every BrewPulse Python service (stream, simulator, batch, liveboard,
-# connector-init, metabase-init); docker-compose.yml picks the command.
+# connector-init, metabase-init, app-init, reports); docker-compose.yml picks the command.
 
 # --- Stage 1: build the React Live Ops Board -------------------------------
 FROM node:22-alpine AS web
@@ -22,11 +22,14 @@ COPY common ./common
 COPY stream ./stream
 COPY simulator ./simulator
 COPY batch ./batch
-COPY liveboard/__init__.py liveboard/app.py ./liveboard/
+COPY liveboard/*.py ./liveboard/
 COPY liveboard/static/index.html ./liveboard/static/index.html
 COPY --from=web /static/dist ./liveboard/static/dist
 COPY metabase ./metabase
 COPY cdc ./cdc
+COPY access ./access
+COPY reports ./reports
 
-RUN useradd --create-home --uid 10001 brewpulse && mkdir -p /app/data/raw && chown -R brewpulse /app/data
+RUN useradd --create-home --uid 10001 brewpulse && mkdir -p /app/data/raw /app/reports_out \
+    && chown -R brewpulse /app/data /app/reports_out
 USER brewpulse

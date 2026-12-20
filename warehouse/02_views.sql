@@ -19,9 +19,9 @@ SELECT
     i.product_id                                       AS product_id,
     o.customer_id                                      AS customer_id,
     o.employee_id                                      AS employee_id,
-    toString(o.channel)                                AS channel,
-    toString(o.payment_method)                         AS payment_method,
-    toString(o.status)                                 AS order_status,
+    CAST(o.channel AS String)                                AS channel,
+    CAST(o.payment_method AS String)                         AS payment_method,
+    CAST(o.status AS String)                                 AS order_status,
     o.ordered_at                                       AS sold_at,
     i.quantity                                         AS quantity,
     CAST(i.unit_price      AS Decimal(10, 2))          AS unit_price,
@@ -34,14 +34,14 @@ INNER JOIN (SELECT * FROM brewpulse_dw.rt_orders FINAL WHERE _deleted = 0) AS o
 -- One sales table for everything: cleaned history (batch) + live (stream).
 CREATE OR REPLACE VIEW brewpulse_dw.v_sales AS
 SELECT
-    s.line_key, s.source, s.order_ref, s.branch_id, s.product_id, s.customer_id, s.employee_id,
+    s.line_key, s.source, s.order_ref, s.branch_id AS branch_id, s.product_id AS product_id, s.customer_id, s.employee_id,
     s.channel, s.payment_method, s.order_status, s.sold_at,
     toTimeZone(s.sold_at, 'Asia/Phnom_Penh')                 AS sold_at_local,
     toDate(toTimeZone(s.sold_at, 'Asia/Phnom_Penh'))         AS sale_date,
     toHour(toTimeZone(s.sold_at, 'Asia/Phnom_Penh'))         AS sale_hour,
     toDayOfWeek(toTimeZone(s.sold_at, 'Asia/Phnom_Penh'))    AS day_of_week,
     dateName('weekday', toTimeZone(s.sold_at, 'Asia/Phnom_Penh')) AS day_name,
-    s.quantity, s.unit_price, s.discount_amount, s.line_total,
+    s.quantity, s.unit_price AS unit_price, s.discount_amount, s.line_total,
     b.branch_code, b.branch_name, b.city,
     p.sku, p.product_name, p.category,
     p.unit_cost,
@@ -50,9 +50,9 @@ SELECT
     if(s.order_status = 'completed', toFloat64(s.line_total) - s.quantity * toFloat64(p.unit_cost), 0) AS gross_profit
 FROM
 (
-    SELECT line_key, toString(source) AS source, order_ref, branch_id, product_id, customer_id, employee_id,
-           toString(channel) AS channel, toString(payment_method) AS payment_method,
-           toString(order_status) AS order_status, sold_at, quantity, unit_price, discount_amount, line_total
+    SELECT line_key, CAST(source AS String) AS source, order_ref, branch_id, product_id, customer_id, employee_id,
+           CAST(channel AS String) AS channel, CAST(payment_method AS String) AS payment_method,
+           CAST(order_status AS String) AS order_status, sold_at, quantity, unit_price, discount_amount, line_total
     FROM brewpulse_dw.fact_sales_line FINAL
     UNION ALL
     SELECT line_key, source, order_ref, branch_id, product_id, customer_id, employee_id,
@@ -137,7 +137,7 @@ SELECT
     toFloat64(f.closing_qty) AS closing_qty,
     round(toFloat64(f.wasted_qty) * toFloat64(i.unit_cost), 2) AS waste_cost,
     round(toFloat64(f.wasted_qty) / nullIf(toFloat64(f.used_qty) + toFloat64(f.wasted_qty), 0) * 100, 2) AS waste_pct
-FROM brewpulse_dw.fact_inventory_daily FINAL AS f
+FROM brewpulse_dw.fact_inventory_daily AS f FINAL
 LEFT JOIN (SELECT * FROM brewpulse_dw.dim_branch FINAL) AS b ON b.branch_id = f.branch_id
 LEFT JOIN (SELECT * FROM brewpulse_dw.dim_ingredient FINAL) AS i ON i.ingredient_id = f.ingredient_id;
 
@@ -148,10 +148,10 @@ SELECT
     toTimeZone(a.event_time, 'Asia/Phnom_Penh')  AS event_time_local,
     toTimeZone(a.detected_at, 'Asia/Phnom_Penh') AS detected_at_local,
     a.event_time, a.detected_at,
-    a.branch_id, b.branch_code, b.branch_name,
-    a.order_id, a.employee_id, e.full_name AS employee_name, a.customer_id,
+    a.branch_id AS branch_id, b.branch_code, b.branch_name,
+    a.order_id, a.employee_id AS employee_id, e.full_name AS employee_name, a.customer_id,
     a.metric, a.threshold
-FROM brewpulse_dw.alerts FINAL AS a
+FROM brewpulse_dw.alerts AS a FINAL
 LEFT JOIN (SELECT * FROM brewpulse_dw.dim_branch FINAL) AS b ON b.branch_id = a.branch_id
 LEFT JOIN (SELECT * FROM brewpulse_dw.dim_employee FINAL) AS e ON e.employee_id = a.employee_id;
 
@@ -179,8 +179,8 @@ CREATE OR REPLACE VIEW brewpulse_dw.v_pipeline_minute AS
 SELECT
     minute,
     toTimeZone(minute, 'Asia/Phnom_Penh') AS minute_local,
-    sum(events)                            AS events,
-    round(sum(lag_ms_sum) / nullIf(sum(events), 0)) AS avg_latency_ms,
-    max(lag_ms_max)                        AS max_latency_ms
-FROM brewpulse_dw.cdc_throughput_minute
+    sum(t.events)                          AS events,
+    round(sum(t.lag_ms_sum) / nullIf(sum(t.events), 0)) AS avg_latency_ms,
+    max(t.lag_ms_max)                      AS max_latency_ms
+FROM brewpulse_dw.cdc_throughput_minute AS t
 GROUP BY minute;

@@ -5,7 +5,7 @@ PostgreSQL catalog; this module only describes how the old branch POS
 systems spelled things, which PostgreSQL does not know.
 """
 
-from datetime import date
+from datetime import date, timedelta
 
 KHR_PER_USD = 4100
 
@@ -131,9 +131,9 @@ def holidays(year):
     if year in pchum_ben:
         m, d = pchum_ben[year]
         for k in range(3):
-            days[date(year, m, d + k)] = "Pchum Ben"
+            days[date(year, m, d) + timedelta(days=k)] = "Pchum Ben"
     if year in water:
         m, d = water[year]
         for k in range(3):
-            days[date(year, m, d + k)] = "Water Festival"
+            days[date(year, m, d) + timedelta(days=k)] = "Water Festival"
     return days

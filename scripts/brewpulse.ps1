@@ -7,6 +7,9 @@
   .\scripts\brewpulse.ps1 status                 # containers, connector state, row counts
   .\scripts\brewpulse.ps1 scenario refund_burst  # inject one anomaly scenario
   .\scripts\brewpulse.ps1 batch                  # run the batch pipeline once, now
+  .\scripts\brewpulse.ps1 report                 # build today's daily reports now (they also run at 21:00)
+  .\scripts\brewpulse.ps1 report 2026-12-19      # rebuild the reports for one day
+  .\scripts\brewpulse.ps1 users                  # list the login accounts
   .\scripts\brewpulse.ps1 logs stream            # follow one service's logs
   .\scripts\brewpulse.ps1 web                    # React dev server with hot reload (needs Node)
   .\scripts\brewpulse.ps1 down                   # stop (keeps data)
@@ -14,7 +17,7 @@
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('up', 'down', 'status', 'scenario', 'batch', 'logs', 'web', 'reset', 'help')]
+    [ValidateSet('up', 'down', 'status', 'scenario', 'batch', 'report', 'users', 'logs', 'web', 'reset', 'help')]
     [string]$Command = 'help',
     [Parameter(Position = 1)]
     [string]$Arg
@@ -46,6 +49,8 @@ function Invoke-CH($sql) {
 function Show-Urls {
     Write-Host ''
     Write-Host '  Live Ops Board (React)  http://localhost:8050' -ForegroundColor Green
+    Write-Host "    log in as head.manager, manager.<branch> or seller.<branch> (password: DEMO_USER_PASSWORD in .env)"
+    Write-Host '    branches: bkk1 rvf ttp srp btb kpt   e.g. manager.rvf'
     Write-Host '  Metabase dashboards     http://localhost:3030   (login from .env: MB_ADMIN_EMAIL / MB_ADMIN_PASSWORD)'
     Write-Host '  Kafka UI                http://localhost:18080'
     Write-Host '  ClickHouse HTTP         http://localhost:18123'
@@ -98,6 +103,20 @@ FORMAT PrettyCompact
         Write-Step "Injected '$Arg'. Watch the anomaly feed on http://localhost:8050"
     }
     'batch' { docker compose exec batch python -m batch.run_batch }
+    'report' {
+        if ($Arg) { docker compose exec reports python -m reports.daily --date $Arg --no-notify }
+        else { docker compose exec reports python -m reports.daily }
+        Write-Step 'Open the Reports tab on http://localhost:8050 (managers only)'
+    }
+    'users' {
+        $user = Get-EnvValue 'POSTGRES_USER'; $db = Get-EnvValue 'POSTGRES_DB'
+        docker exec brewpulse-postgres psql -U $user -d $db -c @"
+SELECT u.username, u.full_name, u.role, coalesce(b.branch_code, '-') AS branch, u.is_active,
+       to_char(u.last_login_at AT TIME ZONE 'Asia/Phnom_Penh', 'YYYY-MM-DD HH24:MI') AS last_login
+FROM app_users u LEFT JOIN branches b ON b.branch_id = u.branch_id
+ORDER BY u.role = 'head_manager' DESC, b.branch_id, u.role
+"@
+    }
     'logs' {
         if (-not $Arg) { docker compose logs -f --tail 100 } else { docker compose logs -f --tail 100 $Arg }
     }

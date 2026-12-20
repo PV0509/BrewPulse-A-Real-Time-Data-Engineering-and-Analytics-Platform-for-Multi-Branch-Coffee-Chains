@@ -183,7 +183,7 @@ SELECT count() AS alerts FROM brewpulse_dw.alerts FINAL WHERE event_time >= now(
             ("Money at risk · 24h (large, discounted, refunded orders)", "scalar", """
 SELECT round(sumIf(o.total_amount, a.rule IN ('LARGE_ORDER', 'REFUND_OR_VOID'))
            + sumIf(o.discount_amount, a.rule = 'HEAVY_DISCOUNT'), 2) AS at_risk
-FROM brewpulse_dw.alerts FINAL AS a
+FROM brewpulse_dw.alerts AS a FINAL
 INNER JOIN (SELECT order_id, total_amount, discount_amount FROM brewpulse_dw.rt_orders FINAL) AS o
     ON o.order_id = a.order_id
 WHERE a.event_time >= now() - INTERVAL 24 HOUR""",
@@ -253,7 +253,7 @@ SELECT source_file, rows_in, rows_loaded, rows_rejected,
 FROM brewpulse_dw.etl_file_manifest FINAL ORDER BY source_file""", {}, (10, 12, 12, 7)),
             ("Reconciliation: PostgreSQL vs ClickHouse stream", "table", """
 SELECT business_date, b.branch_code, pg_orders, ch_orders, pg_revenue, ch_revenue, status, run_at
-FROM brewpulse_dw.recon_daily FINAL AS r
+FROM brewpulse_dw.recon_daily AS r FINAL
 LEFT JOIN (SELECT * FROM brewpulse_dw.dim_branch FINAL) AS b ON b.branch_id = r.branch_id
 ORDER BY business_date DESC, b.branch_code""", {}, (17, 0, 12, 7)),
             ("Batch run log", "table", """

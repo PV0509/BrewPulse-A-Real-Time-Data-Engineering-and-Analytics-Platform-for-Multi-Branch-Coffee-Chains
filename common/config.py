@@ -30,8 +30,8 @@ def pg_dsn(user_var="POSTGRES_USER", password_var="POSTGRES_PASSWORD"):
     )
 
 
-def clickhouse_client(retries=30, delay=2.0):
-    """Connect to ClickHouse, waiting for it to come up."""
+def clickhouse_client(retries=30, delay=2.0, username=None, password=None):
+    """Connect to ClickHouse, waiting for it to come up. Defaults to the pipeline's own user."""
     import clickhouse_connect
 
     last = None
@@ -40,11 +40,13 @@ def clickhouse_client(retries=30, delay=2.0):
             client = clickhouse_connect.get_client(
                 host=env("CLICKHOUSE_HOST", "clickhouse"),
                 port=int(env("CLICKHOUSE_PORT", "8123")),
-                username=env("CLICKHOUSE_USER", "brewpulse"),
-                password=env("CLICKHOUSE_PASSWORD", required=True),
+                username=username or env("CLICKHOUSE_USER", "brewpulse"),
+                password=password or env("CLICKHOUSE_PASSWORD", required=True),
                 database=env("CLICKHOUSE_DATABASE", "brewpulse_dw"),
                 connect_timeout=10,
                 send_receive_timeout=120,
+                # One client is shared by a web worker's requests; per-session locks would serialise them.
+                autogenerate_session_id=False,
             )
             client.command("SELECT 1")
             return client

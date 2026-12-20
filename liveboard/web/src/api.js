@@ -1,23 +1,81 @@
-import { useEffect, useRef, useState } from 'react';
-import { demoSnapshot, demoTrends } from './demo';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEMO_USERS, demoSnapshot, demoTrends } from './demo';
 
-const forceDemo = new URLSearchParams(window.location.search).has('demo');
+export const forceDemo = new URLSearchParams(window.location.search).has('demo');
+
+/** fetch() for the BrewPulse API: JSON in/out, the CSRF header, readable errors. */
+export async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    headers: { 'X-BrewPulse': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = null;
+  try { data = await res.json(); } catch { /* not JSON */ }
+  if (!res.ok) {
+    const err = new Error(data?.error || data?.detail || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.offline = data == null; // no JSON at all: the API is not there (e.g. Vite without Docker)
+    throw err;
+  }
+  return data;
+}
 
 /**
- * Live snapshot over Server-Sent Events, with a polling fallback and a demo
- * feed when the backend cannot be reached at all.
- * Returns { data, status, history } where status is live | reconnecting | demo.
+ * Who is logged in. status: loading | anon | user. `demo` is true when there is no
+ * backend (or ?demo): logins are then simulated in the browser.
  */
-export function useLiveSnapshot() {
+export function useSession() {
+  const [state, setState] = useState({ status: 'loading', user: null, demo: forceDemo });
+
+  useEffect(() => {
+    if (forceDemo) {
+      // ?demo&as=manager.rvf signs straight in as that demo account (handy for screenshots).
+      const as = new URLSearchParams(window.location.search).get('as');
+      const user = as && DEMO_USERS.find((u) => u.username === as);
+      setState({ status: user ? 'user' : 'anon', user: user || null, demo: true });
+      return;
+    }
+    api('/api/me')
+      .then((user) => setState({ status: 'user', user, demo: false }))
+      .catch((e) => setState({ status: 'anon', user: null, demo: e.status !== 401 }));
+  }, []);
+
+  const login = useCallback(async (username, password) => {
+    if (state.demo) {
+      const user = DEMO_USERS.find((u) => u.username === username.trim().toLowerCase());
+      if (!user) throw new Error('Wrong username or password');
+      setState({ status: 'user', user, demo: true });
+      return;
+    }
+    const user = await api('/api/login', { method: 'POST', body: { username, password } });
+    setState({ status: 'user', user, demo: false });
+  }, [state.demo]);
+
+  const logout = useCallback(async () => {
+    if (!state.demo) await api('/api/logout', { method: 'POST' }).catch(() => {});
+    setState((s) => ({ ...s, status: 'anon', user: null }));
+  }, [state.demo]);
+
+  return { ...state, login, logout };
+}
+
+/**
+ * Live snapshot over Server-Sent Events for one branch (or the whole chain), with a demo
+ * feed when there is no backend. Returns { data, status, history }.
+ */
+export function useLiveSnapshot(branch, demo) {
   const [data, setData] = useState(null);
-  const [status, setStatus] = useState(forceDemo ? 'demo' : 'connecting');
+  const [status, setStatus] = useState(demo ? 'demo' : 'connecting');
   const history = useRef([]); // rolling KPI history for sparklines
 
   useEffect(() => {
     let es;
     let demoTimer;
-    let failures = 0;
     let gotReal = false;
+    history.current = [];
+    setData(null);
 
     const push = (snap) => {
       const t = snap.today || {};
@@ -31,50 +89,38 @@ export function useLiveSnapshot() {
     const startDemo = () => {
       if (demoTimer) return;
       setStatus('demo');
-      push(demoSnapshot());
-      demoTimer = setInterval(() => push(demoSnapshot()), 2000);
+      push(demoSnapshot(branch));
+      demoTimer = setInterval(() => push(demoSnapshot(branch)), 2000);
     };
 
-    if (forceDemo) { startDemo(); return () => clearInterval(demoTimer); }
+    if (demo) { startDemo(); return () => clearInterval(demoTimer); }
 
-    fetch('/api/snapshot')
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then((snap) => { gotReal = true; push(snap); setStatus('live'); })
-      .catch(() => {});
-
-    es = new EventSource('/api/stream');
+    const qs = branch ? `?branch=${encodeURIComponent(branch)}` : '';
+    es = new EventSource(`/api/stream${qs}`);
     es.onmessage = (e) => {
-      gotReal = true; failures = 0;
-      if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+      gotReal = true;
       setStatus('live');
       push(JSON.parse(e.data));
     };
-    es.onerror = () => {
-      failures += 1;
-      if (!gotReal && failures >= 2) { es.close(); startDemo(); } else setStatus('reconnecting');
-    };
-    // If nothing arrives in 4 s, assume no backend and show the demo feed.
-    const guard = setTimeout(() => { if (!gotReal) { es.close(); startDemo(); } }, 4000);
-
-    return () => { es?.close(); clearInterval(demoTimer); clearTimeout(guard); };
-  }, []);
+    es.onerror = () => setStatus(gotReal ? 'reconnecting' : 'connecting');
+    return () => { es?.close(); clearInterval(demoTimer); };
+  }, [branch, demo]);
 
   return { data, status, history: history.current };
 }
 
-export function useTrends(demo) {
+export function useTrends(branch, demo) {
   const [trends, setTrends] = useState(null);
   useEffect(() => {
-    if (demo) { setTrends(demoTrends()); return undefined; }
+    setTrends(null);
+    if (demo) { setTrends(demoTrends(branch)); return undefined; }
     let alive = true;
-    const load = () => fetch('/api/trends')
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then((t) => alive && setTrends(t))
-      .catch(() => alive && setTrends(demoTrends()));
+    const qs = branch ? `?branch=${encodeURIComponent(branch)}` : '';
+    const load = () => api(`/api/trends${qs}`).then((t) => alive && setTrends(t)).catch(() => {});
     load();
     const id = setInterval(load, 60000);
     return () => { alive = false; clearInterval(id); };
-  }, [demo]);
+  }, [branch, demo]);
   return trends;
 }
 
