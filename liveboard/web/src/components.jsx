@@ -40,7 +40,8 @@ export function Ticker({ value, format = int }) {
     const a = from.current;
     let raf;
     const step = (t) => {
-      const k = Math.min(1, (t - start) / 700);
+      // rAF's timestamp can be slightly earlier than `start`; clamp so the tween never overshoots below `a`.
+      const k = Math.min(1, Math.max(0, (t - start) / 700));
       const eased = 1 - (1 - k) ** 3;
       setShown(a + (value - a) * eased);
       if (k < 1) raf = requestAnimationFrame(step); else from.current = value;
