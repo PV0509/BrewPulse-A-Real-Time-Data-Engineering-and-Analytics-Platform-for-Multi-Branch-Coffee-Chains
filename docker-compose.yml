@@ -1,10 +1,13 @@
 # =============================================================================
 # BrewPulse: real-time + batch data platform for a multi-branch coffee chain
 #
-#   POS simulator ──> PostgreSQL ──(WAL)──> Debezium ──> Kafka ──> stream processor ──┐
-#                                                                  (anomaly engine)   ├──> ClickHouse ──> Metabase
-#   historical CSV exports ──> batch pipeline (clean, SCD2, reconcile) ───────────────┘          ├──> Live Ops Board (logins)
-#                                                                                                └──> 21:00 daily reports
+#   POS simulator ──> PostgreSQL ──(WAL)──> Debezium ──> Kafka
+#
+#   Kafka ──┬──> stream   (warehouse loader) ──> ClickHouse ──> Metabase, Live Ops Board, 21:00 reports
+#           ├──> anomaly  (detector) ──> alerts topic, back in Kafka
+#           └──> notifier (reads the alerts topic) ──> Telegram
+#
+#   historical CSV exports ──> batch pipeline (clean, SCD2, reconcile) ──> ClickHouse
 #
 # Start everything:   docker compose up -d --build      (or scripts/brewpulse.ps1 up)
 # =============================================================================
@@ -182,13 +185,29 @@ services:
   # ---------------------------------------------------------------------------
   # Pipelines
   # ---------------------------------------------------------------------------
+  # Three independent Kafka consumers, each with its own consumer group. Stop one and the
+  # others keep going; it catches up from its own offsets when it returns.
   stream:
     <<: *python
     container_name: brewpulse-stream
-    command: ["python", "-m", "stream.consumer"]
+    command: ["python", "-m", "stream.warehouse"]
     depends_on:
       kafka: {condition: service_healthy}
       clickhouse-init: {condition: service_completed_successfully}
+
+  anomaly:
+    <<: *python
+    container_name: brewpulse-anomaly
+    command: ["python", "-m", "stream.detector"]
+    depends_on:
+      kafka: {condition: service_healthy}
+
+  notifier:
+    <<: *python
+    container_name: brewpulse-notifier
+    command: ["python", "-m", "stream.notifier"]
+    depends_on:
+      kafka: {condition: service_healthy}
 
   simulator:
     <<: *python

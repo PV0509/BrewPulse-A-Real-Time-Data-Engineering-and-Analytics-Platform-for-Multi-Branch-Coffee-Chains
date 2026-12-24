@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Coffee, Crown, Lock, LogIn, Store, User } from 'lucide-react';
+import { Building2, Coffee, Lock, LogIn, Store, User } from 'lucide-react';
 
 const QUICK = [
-  { username: 'head.manager', icon: Crown, title: 'Head manager', text: 'All 6 branches · query · delete · every report' },
-  { username: 'manager.rvf', icon: Store, title: 'Branch manager · RVF', text: 'Riverside only · query · delete · RVF reports' },
-  { username: 'seller.rvf', icon: User, title: 'Seller · RVF', text: 'Riverside live board only' },
+  { username: 'super.admin', icon: Building2, title: 'Super admin', text: 'Everything, every branch, plus add branches and managers' },
+  { username: 'manager.rvf', icon: Store, title: 'Branch manager · RVF', text: 'Riverside only · take orders · query · delete · RVF reports' },
+  { username: 'seller.rvf', icon: User, title: 'Seller · RVF', text: 'Take orders · view Riverside, last 7 days' },
 ];
 
 export default function Login({ onLogin, demo }) {
@@ -26,7 +26,7 @@ export default function Login({ onLogin, demo }) {
           <div className="logo"><Coffee size={22} strokeWidth={2.4} /></div>
           <div>
             <h1>Brew<span>Pulse</span></h1>
-            <div className="muted small">Operations for 6 coffee branches</div>
+            <div className="muted small">Operations for every coffee branch</div>
           </div>
         </div>
         <form onSubmit={submit}>
@@ -56,7 +56,7 @@ export default function Login({ onLogin, demo }) {
             ))}
           </div>
         )}
-        <p className="login-foot muted small">Accounts: <code>head.manager</code>, <code>manager.&lt;branch&gt;</code>, <code>seller.&lt;branch&gt;</code></p>
+        <p className="login-foot muted small">Accounts: <code>super.admin</code>, <code>manager.&lt;branch&gt;</code>, <code>seller.&lt;branch&gt;</code></p>
       </div>
     </div>
   );

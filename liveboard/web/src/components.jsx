@@ -4,7 +4,7 @@ import {
   Tooltip, XAxis, YAxis, ReferenceLine,
 } from 'recharts';
 import {
-  AlertTriangle, ArrowRightLeft, BadgePercent, CreditCard, Database, Flame, PackageX, Plane,
+  AlertTriangle, ArrowRightLeft, BadgePercent, Banknote, BellRing, CreditCard, Database, Flame, PackageX, Plane, QrCode,
   Radio, Server, ShieldAlert, TrendingDown, Workflow, Zap,
 } from 'lucide-react';
 import { compact, int, usd } from './api';
@@ -12,7 +12,9 @@ import { compact, int, usd } from './api';
 export const BRANCH_COLORS = {
   BKK1: '#f2a541', RVF: '#4fb3a9', TTP: '#e06c75', SRP: '#6ca6e0', BTB: '#b48ee0', KPT: '#a3c45b',
 };
-export const branchColor = (code) => BRANCH_COLORS[code] || '#c9b8a6';
+// Branches added later get a steady colour picked from their code.
+const EXTRA_COLORS = ['#e08bb5', '#7fd0c7', '#d9b45b', '#8f9be8', '#c98c6b', '#8fce8a'];
+export const branchColor = (code) => BRANCH_COLORS[code] || EXTRA_COLORS[[...String(code)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) % EXTRA_COLORS.length];
 
 /* ------------------------------------------------------------------ primitives */
 
@@ -167,6 +169,33 @@ export function TopProducts({ rows }) {
   );
 }
 
+const PAYMENT_KINDS = [
+  { method: 'cash', label: 'Cash', icon: Banknote, color: '#a3c45b' },
+  { method: 'qr', label: 'QR', icon: QrCode, color: '#6ca6e0' },
+  { method: 'other', label: 'Card and delivery app', icon: CreditCard, color: '#b48ee0' },
+];
+
+/** How customers paid today, and whether they were loyalty members or walk-ins. */
+export function PaymentMix({ rows }) {
+  const by = new Map((rows || []).map((r) => [r.method, r]));
+  const total = (rows || []).reduce((a, r) => a + r.orders, 0) || 1;
+  return (
+    <div className="paymix">
+      {PAYMENT_KINDS.map(({ method, label, icon: Icon, color }) => {
+        const r = by.get(method) || { orders: 0, revenue: 0, members: 0, walk_ins: 0 };
+        const pct = (100 * r.orders) / total;
+        return (
+          <div key={method}>
+            <div className="paymix-top"><Icon size={16} style={{ color }} /><span>{label}</span><b>{pct.toFixed(0)}%</b></div>
+            <div className="meter thick"><i style={{ width: `${pct}%`, background: color }} /></div>
+            <div className="small muted">{int(r.orders)} orders · {usd(r.revenue, 0)} · {int(r.members)} members, {int(r.walk_ins)} walk-ins</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function BranchLeaderboard({ rows }) {
   const max = Math.max(1, ...(rows || []).map((r) => r.revenue || 0));
   const total = (rows || []).reduce((a, r) => a + (r.revenue || 0), 0) || 1;
@@ -271,14 +300,20 @@ export function InventoryWatch({ rows }) {
 
 /* ------------------------------------------------------------------ pipeline */
 
+// Each reads Kafka on its own, so one can stop without holding up the others.
+const CONSUMERS = [
+  { name: 'warehouse', label: 'Warehouse loader', to: '→ ClickHouse', icon: Server },
+  { name: 'anomaly', label: 'Anomaly detector', to: '→ alerts topic', icon: ShieldAlert },
+  { name: 'notifier', label: 'Alert notifier', to: 'alerts topic → Telegram', icon: BellRing },
+];
+
 export function PipelineFlow({ pipeline = {}, recon = {}, batch = [] }) {
   const healthy = pipeline.connector === 'RUNNING' && pipeline.seconds_since_event != null && pipeline.seconds_since_event < 30;
+  const consumers = new Map((pipeline.consumers || []).map((c) => [c.name, c]));
   const nodes = [
     { name: 'PostgreSQL', sub: 'POS OLTP', icon: Database },
     { name: 'Debezium', sub: pipeline.connector || '–', icon: Radio, bad: pipeline.connector && pipeline.connector !== 'RUNNING' },
     { name: 'Kafka', sub: `${compact(pipeline.events_5m)} ev / 5m`, icon: Workflow },
-    { name: 'Stream', sub: 'anomaly engine', icon: ShieldAlert },
-    { name: 'ClickHouse', sub: 'warehouse', icon: Server },
   ];
   return (
     <div>
@@ -290,9 +325,22 @@ export function PipelineFlow({ pipeline = {}, recon = {}, batch = [] }) {
               <b>{n.name}</b>
               <span>{n.sub}</span>
             </div>
-            {i < nodes.length - 1 && <div className="flow-pipe"><i /><i /><i /></div>}
+            <div className="flow-pipe"><i /><i /><i /></div>
           </div>
         ))}
+        <ul className="fan">
+          {CONSUMERS.map(({ name, label, to, icon: Icon }) => {
+            const c = consumers.get(name);
+            const state = !c ? 'unknown' : !c.running ? 'stopped' : c.lag > 1000 ? 'behind' : 'running';
+            return (
+              <li key={name} className={state}>
+                <Icon size={16} />
+                <span><b>{label}</b><small>{to}</small></span>
+                <em title="Messages in Kafka this consumer has not read yet">{state}{c?.lag != null && <small>{int(c.lag)} to read</small>}</em>
+              </li>
+            );
+          })}
+        </ul>
       </div>
       <div className="health">
         <div><span>Avg latency</span><b>{pipeline.avg_latency_ms == null ? '–' : `${(pipeline.avg_latency_ms / 1000).toFixed(2)} s`}</b></div>
@@ -339,7 +387,7 @@ export function RevenueTrend({ trends, selected }) {
     byDay.set(r.day, row);
   });
   // Join the forecast line to the last actual point so it reads as a continuation.
-  if (lastActual && byDay.has(lastActual)) {
+  if (trends.forecast.length && lastActual && byDay.has(lastActual)) {
     const row = byDay.get(lastActual);
     codes.forEach((c) => { row[`${c}_f`] = row[c]; });
   }
@@ -353,11 +401,11 @@ export function RevenueTrend({ trends, selected }) {
           <XAxis dataKey="day" tickFormatter={shortDay} minTickGap={28} {...axis} />
           <YAxis tickFormatter={(v) => `$${compact(v)}`} {...axis} />
           <Tooltip content={<ChartTip labelFmt={shortDay} fmt={(v) => usd(v, 0)} />} cursor={{ stroke: 'var(--line-strong)' }} />
-          {lastActual && <ReferenceLine x={lastActual} stroke="var(--muted)" strokeDasharray="3 3" label={{ value: 'forecast →', fill: 'var(--muted)', fontSize: 11, position: 'insideTopRight' }} />}
+          {trends.forecast.length > 0 && lastActual && <ReferenceLine x={lastActual} stroke="var(--muted)" strokeDasharray="3 3" label={{ value: 'forecast →', fill: 'var(--muted)', fontSize: 11, position: 'insideTopRight' }} />}
           {show.map((c) => (
             <Line key={c} type="monotone" dataKey={c} name={c} stroke={branchColor(c)} strokeWidth={selected ? 2.8 : 2} dot={false} isAnimationActive={false} />
           ))}
-          {show.map((c) => (
+          {trends.forecast.length > 0 && show.map((c) => (
             <Line key={`${c}_f`} type="monotone" dataKey={`${c}_f`} name={`${c} forecast`} stroke={branchColor(c)} strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} legendType="none" />
           ))}
         </LineChart>
@@ -378,7 +426,7 @@ export function BranchTotals({ trends, selected, onSelect }) {
           <XAxis type="number" hide />
           <YAxis type="category" dataKey="code" width={46} {...axis} />
           <Tooltip content={<ChartTip fmt={(v) => usd(v, 0)} />} cursor={{ fill: 'var(--hover)' }} />
-          <Bar dataKey="revenue" name="30-day revenue" radius={[0, 6, 6, 0]} barSize={18} onClick={(d) => onSelect(selected === d.code ? null : d.code)} cursor="pointer">
+          <Bar dataKey="revenue" name="Revenue" radius={[0, 6, 6, 0]} barSize={18} onClick={(d) => onSelect(selected === d.code ? null : d.code)} cursor="pointer">
             {data.map((d) => <Cell key={d.code} fill={branchColor(d.code)} fillOpacity={!selected || selected === d.code ? 1 : 0.25} />)}
           </Bar>
         </BarChart>

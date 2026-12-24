@@ -49,7 +49,7 @@ function Invoke-CH($sql) {
 function Show-Urls {
     Write-Host ''
     Write-Host '  Live Ops Board (React)  http://localhost:8050' -ForegroundColor Green
-    Write-Host "    log in as head.manager, manager.<branch> or seller.<branch> (password: DEMO_USER_PASSWORD in .env)"
+    Write-Host "    log in as super.admin, manager.<branch> or seller.<branch> (password: DEMO_USER_PASSWORD in .env)"
     Write-Host '    branches: bkk1 rvf ttp srp btb kpt   e.g. manager.rvf'
     Write-Host '  Metabase dashboards     http://localhost:3030   (login from .env: MB_ADMIN_EMAIL / MB_ADMIN_PASSWORD)'
     Write-Host '  Kafka UI                http://localhost:18080'
@@ -86,6 +86,8 @@ switch ($Command) {
         Write-Step 'Debezium connector'
         try { (Invoke-RestMethod http://localhost:18083/connectors/brewpulse-postgres-source/status) | ConvertTo-Json -Depth 4 }
         catch { Write-Warning 'Kafka Connect not reachable' }
+        Write-Step 'Kafka consumer groups (LAG = messages still to read)'
+        docker exec brewpulse-kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --all-groups
         Write-Step 'Warehouse row counts'
         Invoke-CH @"
 SELECT 'rt_orders' AS t, count() FROM brewpulse_dw.rt_orders FINAL
@@ -114,7 +116,7 @@ FORMAT PrettyCompact
 SELECT u.username, u.full_name, u.role, coalesce(b.branch_code, '-') AS branch, u.is_active,
        to_char(u.last_login_at AT TIME ZONE 'Asia/Phnom_Penh', 'YYYY-MM-DD HH24:MI') AS last_login
 FROM app_users u LEFT JOIN branches b ON b.branch_id = u.branch_id
-ORDER BY u.role = 'head_manager' DESC, b.branch_id, u.role
+ORDER BY u.role = 'super_admin' DESC, b.branch_id, u.role
 "@
     }
     'logs' {

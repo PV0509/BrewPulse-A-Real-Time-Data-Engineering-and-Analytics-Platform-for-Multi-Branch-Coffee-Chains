@@ -8,6 +8,7 @@ pipeline itself is healthy. Updates are pushed with Server-Sent Events.
 
 import asyncio
 import json
+import math
 import os
 import re
 import threading
@@ -19,7 +20,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 
 from common.config import clickhouse_client, env
-from liveboard import auth, console, orders
+from liveboard import auth, branches, console, consumers, orders
 from liveboard.auth import COOKIE, TTL_SECONDS, User, current_user, require, scope_branch
 
 app = FastAPI(title="BrewPulse Live Ops Board")
@@ -42,6 +43,8 @@ def rows(sql):
 def plain(value):
     if isinstance(value, Decimal):
         return float(value)
+    if isinstance(value, float) and not math.isfinite(value):
+        return None  # e.g. the average ticket before the first sale; NaN is not valid JSON
     if isinstance(value, datetime):
         return value.isoformat()
     if hasattr(value, "isoformat"):
@@ -79,7 +82,7 @@ def snapshot(branch=None):
         FROM o
         WHERE toDate(toTimeZone(ordered_at, 'Asia/Phnom_Penh')) = toDate(now(), 'Asia/Phnom_Penh') {only}
     """)[0]
-    branches = rows(f"""
+    branch_rows = rows(f"""
         WITH o AS ({LIVE_ORDERS})
         SELECT b.branch_code AS code, b.branch_name AS name, b.city AS city,
                countIf(o.status = 'completed') AS orders,
@@ -91,6 +94,16 @@ def snapshot(branch=None):
         WHERE 1 {only.replace("branch_id", "b.branch_id")}
         GROUP BY code, name, city
         ORDER BY revenue DESC
+    """)
+    payments = rows(f"""
+        WITH o AS ({LIVE_ORDERS})
+        SELECT multiIf(payment_method = 'cash', 'cash', payment_method IN ('aba_qr', 'wing'), 'qr', 'other') AS method,
+               count() AS orders, round(sum(total_amount), 2) AS revenue,
+               countIf(customer_id > 0) AS members, countIf(customer_id = 0) AS walk_ins
+        FROM o
+        WHERE status = 'completed'
+          AND toDate(toTimeZone(ordered_at, 'Asia/Phnom_Penh')) = toDate(now(), 'Asia/Phnom_Penh') {only}
+        GROUP BY method ORDER BY method
     """)
     per_minute = rows(f"""
         WITH o AS ({LIVE_ORDERS})
@@ -151,9 +164,10 @@ def snapshot(branch=None):
     pipeline["seconds_since_event"] = (
         round((datetime.now(UTC).replace(tzinfo=None) - last_event).total_seconds(), 1) if last_event else None)
     pipeline["connector"] = connector_state()
+    pipeline["consumers"] = consumers.status()
     return clean({
         "generated_at": datetime.now(UTC).isoformat(),
-        "today": today, "branches": branches, "per_minute": per_minute, "top_products": top_products,
+        "today": today, "branches": branch_rows, "payments": payments, "per_minute": per_minute, "top_products": top_products,
         "alerts": alerts, "alert_counts": {a["severity"]: a["n"] for a in alert_counts},
         "stock": stock, "pipeline": pipeline, "batch": batch, "recon": recon,
         "scope": branch["code"] if branch else "ALL",
@@ -170,24 +184,28 @@ def connector_state():
         return "UNREACHABLE"
 
 
-def trends(branch=None):
-    """30-day branch history (batch + live) and the 7-day seasonal-naive forecast."""
+def trends(branch=None, days=None):
+    """30-day branch history (batch + live) and the 7-day seasonal-naive forecast.
+
+    days limits a role to its last few days; the forecast is built from 4 weeks, so it is left out then.
+    """
+    since = (lambda back: f"toDate(now(), 'Asia/Phnom_Penh') - {int(days) - 1}" if days else f"today() - {back}")
     only = f"AND branch_id = {int(branch['id'])}" if branch else ""
     code = f"WHERE branch_code = '{branch['code']}'" if branch else ""
     daily = rows(f"""
         SELECT sale_date AS day, branch_code AS code, revenue, orders, avg_ticket
         FROM brewpulse_dw.v_branch_daily
-        WHERE sale_date >= today() - 30 {only}
+        WHERE sale_date >= {since(30)} {only}
         ORDER BY day, code
     """)
-    forecast = rows(f"""
+    forecast = [] if days else rows(f"""
         SELECT forecast_date AS day, branch_code AS code, forecast_revenue AS revenue, forecast_orders AS orders
         FROM brewpulse_dw.v_forecast_7d {code} ORDER BY day, code
     """)
     hourly = rows(f"""
         SELECT day_of_week AS dow, sale_hour AS hour, round(sum(net_revenue), 2) AS revenue
         FROM brewpulse_dw.v_sales
-        WHERE sale_date >= today() - 28 {only}
+        WHERE sale_date >= {since(28)} {only}
         GROUP BY dow, hour ORDER BY dow, hour
     """)
     return clean({"daily": daily, "forecast": forecast, "hourly": hourly})
@@ -197,7 +215,7 @@ def trends(branch=None):
 
 # ============================================================================ API
 # Every data endpoint needs a login. Branch managers and sellers only ever get their own
-# branch (scope_branch ignores what they ask for); the head manager can pick any or all.
+# branch (scope_branch ignores what they ask for); the super admin can pick any or all.
 
 @app.get("/health")
 def health():
@@ -207,9 +225,20 @@ def health():
 @app.post("/api/login")
 def api_login(response: Response, body: dict = Body(...)):
     user = auth.login(body.get("username", ""), body.get("password", ""))
+    set_session(response, user)
+    return me_payload(user)
+
+
+@app.post("/api/me/password")
+def api_change_password(response: Response, body: dict = Body(...), user: User = Depends(current_user)):
+    auth.change_password(user, str(body.get("current", "")), str(body.get("new", "")))
+    set_session(response, user)  # the old cookie stops working, here and on every other device
+    return {"ok": True}
+
+
+def set_session(response: Response, user: User):
     response.set_cookie(COOKIE, auth.session_token(user), max_age=TTL_SECONDS, httponly=True, samesite="lax",
                         secure=env("COOKIE_SECURE", "false").lower() == "true", path="/")
-    return me_payload(user)
 
 
 @app.post("/api/logout")
@@ -253,13 +282,13 @@ async def api_stream(branch: str | None = None, user: User = Depends(require("vi
 
 @app.get("/api/trends")
 def api_trends(branch: str | None = None, user: User = Depends(require("view_board"))):
-    return trends(scope_branch(user, branch))
+    return trends(scope_branch(user, branch), user.history_days)
 
 
 # ---------------------------------------------------------------- query console (managers)
 @app.post("/api/query")
 def api_query(body: dict = Body(...), user: User = Depends(require("run_query"))):
-    # The head manager queries as bp_query_all; a branch manager as their branch's user,
+    # The super admin queries as bp_query_all; a branch manager as their branch's user,
     # whose row policies hide every other branch inside ClickHouse itself.
     code = None if user.can("all_branches") else user.branch_code
     sql = body.get("sql", "")
@@ -273,11 +302,75 @@ def api_query(body: dict = Body(...), user: User = Depends(require("run_query"))
     return result
 
 
-# ---------------------------------------------------------------- orders (managers)
+# ---------------------------------------------------------------- taking orders
+@app.get("/api/menu")
+def api_menu(_user: User = Depends(require("take_orders"))):
+    return orders.menu()
+
+
+@app.post("/api/orders")
+def api_place_order(body: dict = Body(...), user: User = Depends(require("take_orders"))):
+    # Branch staff always sell in their own branch; the super admin says which one.
+    branch = scope_branch(user, str(body.get("branch") or ""))
+    return orders.place(user, str(body.get("payment", "")), body.get("items"), str(body.get("loyalty_card") or ""),
+                        branch["id"] if branch else None)
+
+
+# ---------------------------------------------------------------- branches (super admin)
+@app.get("/api/branches")
+def api_branches(_user: User = Depends(require("manage_branches"))):
+    return branches.overview()
+
+
+@app.post("/api/branches")
+def api_create_branch(body: dict = Body(...), user: User = Depends(require("manage_branches"))):
+    return branches.create(user, body)
+
+
+@app.post("/api/branches/{branch_id}/manager")
+def api_create_manager(branch_id: int, body: dict = Body(...), user: User = Depends(require("manage_branches"))):
+    return branches.create_manager(user, branch_id, body)
+
+
+# ---------------------------------------------------------------- sellers (managers)
+@app.get("/api/staff")
+def api_staff(branch: str | None = None, user: User = Depends(require("manage_staff"))):
+    return branches.sellers(scope_branch(user, branch))
+
+
+@app.post("/api/staff")
+def api_create_seller(body: dict = Body(...), user: User = Depends(require("manage_staff"))):
+    return branches.create_seller(user, scope_branch(user, str(body.get("branch") or "")), body)
+
+
+@app.post("/api/staff/{seller_id}/active")
+def api_seller_active(seller_id: int, body: dict = Body(...), user: User = Depends(require("manage_staff"))):
+    return branches.set_seller_active(user, seller_id, body.get("active"))
+
+
+# ---------------------------------------------------------------- refunds (sellers ask, managers decide)
+@app.get("/api/refunds")
+def api_refunds(branch: str | None = None, user: User = Depends(require("view_orders"))):
+    return orders.refunds(scope_branch(user, branch), user.history_days)
+
+
+@app.post("/api/orders/{order_id}/refund")
+def api_request_refund(order_id: int, body: dict = Body(...), user: User = Depends(require("request_refund"))):
+    return orders.request_refund(user, order_id, str(body.get("reason", "")))
+
+
+@app.post("/api/refunds/{request_id}/decide")
+def api_decide_refund(request_id: int, body: dict = Body(...), user: User = Depends(require("decide_refund"))):
+    if not isinstance(body.get("approve"), bool):
+        raise HTTPException(400, "Approve or reject the request")
+    return orders.decide_refund(user, request_id, body["approve"])
+
+
+# ---------------------------------------------------------------- orders (everyone views, managers delete)
 @app.get("/api/orders")
-def api_orders(branch: str | None = None, status: str = "", q: str = "",
-               user: User = Depends(require("delete_orders"))):
-    return orders.recent(scope_branch(user, branch), status, q)
+def api_orders(branch: str | None = None, status: str = "", q: str = "", payment: str = "",
+               before: int | None = None, user: User = Depends(require("view_orders"))):
+    return orders.recent(scope_branch(user, branch), status, q, payment, user.history_days, before)
 
 
 @app.post("/api/orders/{order_id}/delete")
@@ -296,7 +389,7 @@ _SCOPE = re.compile(r"^[A-Z0-9]{2,8}$")
 
 
 def report_scopes(user: User):
-    """Report scopes a user may open: the head manager every one, a branch manager their branch's."""
+    """Report scopes a user may open: the super admin every one, a branch manager their branch's."""
     return None if user.can("all_branches") else {user.branch_code}
 
 

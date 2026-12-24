@@ -92,6 +92,13 @@ def ch_dt(value):
 # Row mappers: Change -> tuple in the column order of the rt_* table
 # ---------------------------------------------------------------------------
 STREAM_TABLES = {
+    # A new branch shows up on the board within seconds instead of at the next batch run.
+    # _loaded_at is the PostgreSQL commit time, so a replay never beats a newer batch load.
+    "branches": (
+        "dim_branch",
+        ["branch_id", "branch_code", "branch_name", "city", "latitude", "longitude", "opened_on", "seats",
+         "is_active", "_loaded_at"],
+    ),
     "orders": (
         "rt_orders",
         ["order_id", "order_number", "branch_id", "employee_id", "customer_id", "channel", "payment_method",
@@ -124,6 +131,14 @@ def to_stream_row(change, version, ingested_at):
     deleted = 1 if change.op == "d" else 0
     meta = (version, deleted, ch_dt(ingested_at))
     t = change.table
+    if t == "branches":
+        if deleted or change.op == "t":
+            return None
+        return STREAM_TABLES[t][0], (
+            int(r["branch_id"]), r.get("branch_code") or "", r.get("branch_name") or "", r.get("city") or "",
+            float(dec(r.get("latitude"))), float(dec(r.get("longitude"))), day(r.get("opened_on")),
+            int(r.get("seats") or 0), int(bool(r.get("is_active"))), ch_dt(change.source_ts),
+        )
     if t == "orders":
         row = (
             int(r["order_id"]), r.get("order_number") or "", int(r.get("branch_id") or 0),

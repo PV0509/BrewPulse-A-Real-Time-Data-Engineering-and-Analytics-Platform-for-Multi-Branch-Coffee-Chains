@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Activity, AlertOctagon, BarChart3, Boxes, CalendarClock, Coffee, DollarSign, ExternalLink, FileText,
-  Gauge, LogOut, Receipt, Siren, Store, Terminal, Timer, Undo2,
+  Gauge, KeyRound, LogOut, Receipt, ShoppingBag, Siren, Store, Terminal, Timer, Undo2, Users, Wallet,
 } from 'lucide-react';
-import { int, usd, useLiveSnapshot, useSession, useTrends } from './api';
+import { api, int, usd, useLiveSnapshot, useSession, useTrends } from './api';
 import {
   AlertFeed, BranchLeaderboard, BranchTotals, Card, Heatmap, InventoryWatch, Kpi, OrdersPerMinute,
-  PipelineFlow, RevenueTrend, Tag, TopProducts, branchColor,
+  PaymentMix, PipelineFlow, RevenueTrend, Tag, TopProducts, branchColor,
 } from './components';
+import Branches from './Branches';
 import Login from './Login';
 import Orders from './Orders';
+import PasswordDialog from './Password';
+import Pos from './Pos';
 import QueryConsole from './QueryConsole';
 import Reports from './Reports';
+import Staff from './Staff';
+import { demoRefunds } from './demo';
 
 function Clock() {
   const [now, setNow] = useState(new Date());
@@ -30,10 +35,13 @@ const STATUS = {
 
 const TABS = [
   { id: 'live', label: 'Live floor', icon: Activity, perm: 'view_board' },
+  { id: 'pos', label: 'New order', icon: ShoppingBag, perm: 'take_orders' },
   { id: 'trends', label: 'Trends', icon: BarChart3, perm: 'view_board' },
   { id: 'query', label: 'Query', icon: Terminal, perm: 'run_query' },
-  { id: 'orders', label: 'Orders', icon: Receipt, perm: 'delete_orders' },
+  { id: 'orders', label: 'Orders', icon: Receipt, perm: 'view_orders' },
   { id: 'reports', label: 'Reports', icon: FileText, perm: 'view_reports' },
+  { id: 'staff', label: 'Staff', icon: Users, perm: 'manage_staff' },
+  { id: 'branches', label: 'Branches', icon: Store, perm: 'manage_branches' },
 ];
 
 const initials = (name) => name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -48,14 +56,26 @@ export default function App() {
 }
 
 function Board({ session }) {
-  const { user, demo, logout } = session;
+  const { user, demo, logout, refresh } = session;
   const perms = new Set(user.permissions);
   const tabs = TABS.filter((t) => perms.has(t.perm));
   const asked = new URLSearchParams(window.location.search).get('tab');
   const [tab, setTab] = useState(tabs.some((t) => t.id === asked) ? asked : 'live');
-  const isHead = perms.has('all_branches');
-  const [picked, setPicked] = useState(null); // head manager: null = whole chain
-  const scope = isHead ? picked : user.branch_code;
+  const seesAll = perms.has('all_branches');
+  const [picked, setPicked] = useState(null); // all-branch roles: null = whole chain
+  const scope = seesAll ? picked : user.branch_code;
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [waiting, setWaiting] = useState(0); // refund requests a manager still has to decide
+
+  const decides = perms.has('decide_refund');
+  const countRefunds = useCallback(async () => {
+    if (!decides) return;
+    try {
+      const list = demo ? demoRefunds(scope) : await api(`/api/refunds${scope ? `?branch=${scope}` : ''}`);
+      setWaiting(list.filter((r) => r.status === 'pending').length);
+    } catch { /* the badge is a hint; the Orders tab shows real errors */ }
+  }, [decides, demo, scope]);
+  useEffect(() => { countRefunds(); const id = setInterval(countRefunds, 10000); return () => clearInterval(id); }, [countRefunds]);
 
   return (
     <div className="app">
@@ -64,16 +84,16 @@ function Board({ session }) {
           <div className="logo"><Coffee size={20} strokeWidth={2.4} /></div>
           <div>
             <h1>Brew<span>Pulse</span></h1>
-            <div className="muted small">{scope ? `${scope} · ${isHead ? (user.branches.find((b) => b.code === scope)?.name || '') : user.branch_name}` : 'All 6 branches'}</div>
+            <div className="muted small">{scope ? `${scope} · ${seesAll ? (user.branches.find((b) => b.code === scope)?.name || '') : user.branch_name}` : `All ${user.branches.length} branches`}</div>
           </div>
         </div>
         <nav className="tabs">
           {tabs.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}><Icon size={15} /> {label}</button>
+            <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}><Icon size={15} /> {label}{id === 'orders' && waiting > 0 && <span className="badge" title="Refund requests waiting">{waiting}</span>}</button>
           ))}
         </nav>
         <div className="top-right">
-          {isHead && (
+          {seesAll && (
             <label className="scope-pick">
               <Store size={14} />
               <select value={picked || ''} onChange={(e) => setPicked(e.target.value || null)}>
@@ -85,7 +105,8 @@ function Board({ session }) {
           <Clock />
           <div className="me">
             <span className="avatar" style={{ '--c': user.branch_code ? branchColor(user.branch_code) : 'var(--accent)' }}>{initials(user.full_name)}</span>
-            <span className="me-text"><b>{user.full_name}</b><small>{user.role_label}{user.branch_code && !isHead ? ` · ${user.branch_code}` : ''}</small></span>
+            <span className="me-text"><b>{user.full_name}</b><small>{user.role_label}{user.branch_code && !seesAll ? ` · ${user.branch_code}` : ''}</small></span>
+            <button className="icon-btn" onClick={() => setChangingPassword(true)} title="Change password" aria-label="Change password"><KeyRound size={15} /></button>
             <button className="icon-btn" onClick={logout} title="Sign out" aria-label="Sign out"><LogOut size={15} /></button>
           </div>
         </div>
@@ -98,16 +119,20 @@ function Board({ session }) {
       )}
 
       {tab === 'live' && <LiveFloor branch={scope} demo={demo} showPipeline={perms.has('run_query')} />}
-      {tab === 'trends' && <Trends branch={scope} demo={demo} />}
+      {tab === 'trends' && <Trends days={user.history_days} branch={scope} branches={user.branches} demo={demo} />}
+      {tab === 'pos' && <Pos user={user} branch={scope} onBranch={setPicked} demo={demo} />}
+      {changingPassword && <PasswordDialog demo={demo} onClose={() => setChangingPassword(false)} />}
+      {tab === 'staff' && <Staff user={user} branch={scope} demo={demo} />}
+      {tab === 'branches' && <Branches demo={demo} onChanged={refresh} />}
       {tab === 'query' && <QueryConsole user={user} demo={demo} />}
-      {tab === 'orders' && <Orders user={user} branch={scope} demo={demo} />}
+      {tab === 'orders' && <Orders user={user} branch={scope} demo={demo} onRefundChange={countRefunds} />}
       {tab === 'reports' && <Reports user={user} demo={demo} />}
 
       <footer className="foot">
         <span>PostgreSQL → Debezium → Kafka → ClickHouse · batch CSV → clean → SCD2 → ClickHouse</span>
         <span className="links">
           {perms.has('run_query') && <a href="http://localhost:3030" target="_blank" rel="noreferrer">Metabase <ExternalLink size={12} /></a>}
-          {isHead && <a href="http://localhost:18080" target="_blank" rel="noreferrer">Kafka UI <ExternalLink size={12} /></a>}
+          {seesAll && <a href="http://localhost:18080" target="_blank" rel="noreferrer">Kafka UI <ExternalLink size={12} /></a>}
           <span className="muted">DS-G2 · Data Engineering final project</span>
         </span>
       </footer>
@@ -151,6 +176,10 @@ function LiveFloor({ branch, demo, showPipeline }) {
         <TopProducts rows={data.top_products} />
       </Card>
 
+      <Card title="How customers paid · today" icon={Wallet} className="span12">
+        <PaymentMix rows={data.payments} />
+      </Card>
+
       {/* One branch: a one-row leaderboard says nothing, so alerts and stock share the row instead. */}
       {!branch && (
         <Card title="Branch leaderboard · today" icon={Store} className="span7">
@@ -174,13 +203,13 @@ function LiveFloor({ branch, demo, showPipeline }) {
   );
 }
 
-function Trends({ branch: scope, demo }) {
-  const trends = useTrends(scope, demo);
+function Trends({ days, branch: scope, branches, demo }) {
+  const trends = useTrends(scope, demo, days);
   const [branch, setBranch] = useState(null);
-  const codes = scope ? [scope] : ['BKK1', 'RVF', 'TTP', 'SRP', 'BTB', 'KPT'];
+  const codes = scope ? [scope] : branches.map((b) => b.code);
   return (
     <main className="grid">
-      <Card title="Daily revenue · last 30 days + 7-day forecast" icon={CalendarClock} className="span8"
+      <Card title={days ? `Daily revenue · last ${days} days` : 'Daily revenue · last 30 days + 7-day forecast'} icon={CalendarClock} className="span8"
         right={(
           <div className="chips">
             {!scope && <button className={!branch ? 'chip on' : 'chip'} onClick={() => setBranch(null)}>All</button>}
@@ -191,12 +220,12 @@ function Trends({ branch: scope, demo }) {
           </div>
         )}>
         <RevenueTrend trends={trends} selected={scope || branch} />
-        <p className="note">Forecast = average of the same weekday over the last 4 weeks (seasonal-naive baseline, <code>v_forecast_7d</code>).</p>
+        {!days && <p className="note">Forecast = average of the same weekday over the last 4 weeks (seasonal-naive baseline, <code>v_forecast_7d</code>).</p>}
       </Card>
-      <Card title="30-day revenue by branch" icon={Store} className="span4" right={!scope && <span className="muted small">click to focus</span>}>
+      <Card title={`${days || 30}-day revenue by branch`} icon={Store} className="span4" right={!scope && <span className="muted small">click to focus</span>}>
         <BranchTotals trends={trends} selected={scope || branch} onSelect={(c) => !scope && setBranch(c)} />
       </Card>
-      <Card title={`When ${scope || 'the chain'} is busiest · revenue by weekday × hour (last 4 weeks)`} icon={BarChart3} className="span12">
+      <Card title={`When ${scope || 'the chain'} is busiest · revenue by weekday × hour (last ${days ? `${days} days` : '4 weeks'})`} icon={BarChart3} className="span12">
         <Heatmap trends={trends} />
       </Card>
     </main>

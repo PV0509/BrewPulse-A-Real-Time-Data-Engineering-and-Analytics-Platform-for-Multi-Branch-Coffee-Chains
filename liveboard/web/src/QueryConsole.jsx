@@ -58,7 +58,7 @@ export default function QueryConsole({ user, demo }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const scoped = user.role !== 'head_manager';
+  const scoped = !user.permissions.includes('all_branches');
 
   const run = async () => {
     setBusy(true); setError('');

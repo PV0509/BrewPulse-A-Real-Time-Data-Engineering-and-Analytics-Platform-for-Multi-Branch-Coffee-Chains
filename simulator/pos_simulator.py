@@ -1,4 +1,4 @@
-"""BrewPulse POS simulator: six branches selling coffee into PostgreSQL, live.
+"""BrewPulse POS simulator: every branch selling coffee into PostgreSQL, live.
 
 Every order is one PostgreSQL transaction (order + items). Database triggers
 consume the recipe's ingredients, so inventory moves too. Debezium picks all
@@ -64,12 +64,16 @@ class Simulator:
         self.anomaly_rate = anomaly_rate
         self.conn = pg_connect(pg_dsn())
         self.order_seq = 0
+        self.loaded = None
         self.pending_refunds = []   # (due_time, order_id, status)
         self.load_reference()
 
     def load_reference(self):
         with self.conn.cursor() as cur:
-            cur.execute("SELECT branch_id, branch_code FROM branches WHERE is_active")
+            # A branch opened by the super admin joins in as soon as it has staff.
+            cur.execute("SELECT branch_id, branch_code FROM branches b WHERE is_active AND EXISTS "
+                        "(SELECT 1 FROM employees e WHERE e.branch_id = b.branch_id AND e.is_active) "
+                        "ORDER BY branch_id")
             self.branches = cur.fetchall()
             cur.execute("SELECT product_id, sku, unit_price FROM products WHERE is_active")
             self.products = cur.fetchall()
@@ -82,12 +86,14 @@ class Simulator:
             for c, b in cur.fetchall():
                 self.customers.setdefault(b, []).append(c)
             cur.execute("SELECT coalesce(max(order_id), 0) FROM orders")
-            self.order_seq = cur.fetchone()[0]
+            self.order_seq = max(self.order_seq, cur.fetchone()[0])
         self.conn.commit()
         self.branch_weights = [BRANCH_WEIGHT.get(code, 1.0) for _, code in self.branches]
         self.product_weights = [PRODUCT_WEIGHT.get(sku, 1) for _, sku, _ in self.products]
-        log.info("Loaded %d branches, %d products, %d staff", len(self.branches), len(self.products),
-                 sum(len(v) for v in self.staff.values()))
+        loaded = (len(self.branches), len(self.products), sum(len(v) for v in self.staff.values()))
+        if loaded != self.loaded:
+            self.loaded = loaded
+            log.info("Loaded %d branches, %d products, %d staff", *loaded)
 
     # ------------------------------------------------------------------ building orders
     def pick_branch(self, exclude=None):
@@ -251,6 +257,7 @@ class Simulator:
                 self.process_refunds()
                 if time.time() - last_upkeep > 20:
                     self.restock()
+                    self.load_reference()
                     last_upkeep = time.time()
                     log.info("Orders written so far: %d", orders)
             except Exception:  # noqa: BLE001 - keep trading through a hiccup

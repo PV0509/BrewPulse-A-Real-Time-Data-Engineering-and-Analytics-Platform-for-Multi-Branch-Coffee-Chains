@@ -172,7 +172,7 @@ GROUP BY snapshot_date, branch_code ORDER BY snapshot_date""",
     },
     {
         "name": "4 · Anomalies & risk",
-        "description": "Unusual transactions detected in real time by the stream processor.",
+        "description": "Unusual transactions detected in real time by the anomaly detector.",
         "cards": [
             ("High-severity alerts · 24h", "scalar", """
 SELECT countIf(severity = 'high') AS high_alerts FROM brewpulse_dw.alerts FINAL

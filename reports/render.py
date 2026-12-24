@@ -188,7 +188,7 @@ def render(d):
       <h1>{escape(title)}</h1>
       <p>{day:%A %d %B %Y} · business day closes 21:00 Phnom Penh time</p>
     </div>
-    <div class="hero-meta">Generated {escape(d['generated_at'])}<br>{'All 6 branches' if is_chain else 'Branch report'}</div>
+    <div class="hero-meta">Generated {escape(d['generated_at'])}<br>{'All branches' if is_chain else 'Branch report'}</div>
   </header>
 
   <section class="summary">

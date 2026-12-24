@@ -8,10 +8,17 @@ track ingredient stock, compare branches and catch suspicious transactions as th
 18 months of messy historical exports so live and historical data can be analysed together.
 
 ```
- POS simulator ──► PostgreSQL ──(WAL)──► Debezium ──► Kafka ──► stream processor ──┐
-   (6 branches)     (OLTP)                (CDC)                (anomaly engine)     │
-                                                                                    ├──► ClickHouse ──► Metabase (5 dashboards)
- historical CSV exports ──► batch pipeline (clean · dedupe · SCD2 · reconcile) ─────┘        └──────► Live Ops Board (React)
+ POS simulator ──► PostgreSQL ──(WAL)──► Debezium ──► Kafka
+   + orders          (OLTP)               (CDC)         │
+   from the app                                         │  each consumer has its own group and offsets
+                                                        ├──► Warehouse loader ──► ClickHouse ──► Metabase (5 dashboards)
+                                                        │                             ▲    └───► Live Ops Board (React), 21:00 reports
+                                                        ├──► Anomaly detector ──► alerts topic (back in Kafka)
+                                                        │                             ├──► Warehouse loader ──► ClickHouse
+                                                        │                             └──► Alert notifier ──► Telegram
+                                                        └──► (add another consumer without touching these)
+
+ historical CSV exports ──► batch pipeline (clean · dedupe · SCD2 · reconcile) ──► ClickHouse
 ```
 
 ## Quick start
@@ -50,13 +57,24 @@ Without the script, run `copy .env.example .env` and then `docker compose up -d 
 | `postgres/init` | OLTP schema (branches, products, orders, order items, inventory), seed data, least-privilege roles, publication for CDC |
 | `simulator/` | POS simulator: realistic orders across 6 branches with hourly and weekday rhythm; decrements stock; injects anomaly scenarios at `SIM_ANOMALY_RATE` |
 | `cdc/` | Debezium PostgreSQL source connector config + registration |
-| `stream/` | Kafka consumer: decodes Debezium envelopes, upserts the speed layer (`rt_*` ReplacingMergeTree tables), runs the **anomaly engine**, records CDC latency |
+| `stream/` | Three independent Kafka consumers. `warehouse.py` decodes Debezium envelopes, upserts the speed layer (`rt_*` ReplacingMergeTree tables) and records CDC latency. `detector.py` runs the **anomaly engine** and publishes alerts to Kafka. `notifier.py` sends HIGH alerts to Telegram. `kafka.py` is what they share |
 | `batch/` | Generates and then **cleans** historical exports (mixed date formats, currency strings, duplicates, typos in branch/product names, negative quantities). Quarantines bad rows to `dq_issues`, keeps product prices as **SCD Type 2**, loads facts idempotently via a file manifest, **reconciles** Postgres vs ClickHouse per branch-day |
 | `warehouse/` | ClickHouse star schema (`fact_sales_line`, `fact_inventory_daily`, `dim_*`) and the semantic layer views (`v_sales` merges batch history and live stream, `v_forecast_7d`, `v_inventory_status`, `v_product_pairs`…) |
 | `metabase/` | Auto-provisions the ClickHouse connection and 5 dashboards: Executive overview · Branch comparison · Inventory & waste · Anomalies & risk · Data pipeline & quality |
 | `liveboard/` | FastAPI backend (`/api/snapshot`, `/api/stream` via Server-Sent Events, `/api/trends`) + **React** frontend in `liveboard/web` |
 
-## Anomaly rules (stream processor)
+## Independent consumers
+
+The anomaly check does not sit between Kafka and ClickHouse. Each consumer has its own consumer group, so Kafka gives each one every message and remembers separately how far it has read. To see it, stop one and watch the **Data pipeline health** panel:
+
+```powershell
+docker compose stop anomaly      # sales keep reaching ClickHouse; only the detector's "to read" count grows
+docker compose start anomaly     # it catches up from its own offset and raises the alerts it missed
+```
+
+It works the other way too: with `docker compose stop stream`, anomalies are still detected while the warehouse waits. Delivery is at-least-once, and alert ids are deterministic, so a replay never stores an alert twice.
+
+## Anomaly rules (anomaly detector)
 
 | Rule | Severity | Detects |
 |---|---|---|
@@ -67,14 +85,14 @@ Without the script, run `copy .env.example .env` and then `docker compose up -d 
 | `IMPOSSIBLE_TRAVEL` | high | Same loyalty card at two branches too far apart for the time between them (haversine distance) |
 | `STOCK_OUT` / `LOW_STOCK` | high / medium | Ingredient hits zero or drops below its reorder point |
 
-Alerts are written to `brewpulse_dw.alerts`. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` to send HIGH alerts to Telegram as well.
+Alerts go to the `brewpulse.alerts` topic, and the warehouse loader stores them in `brewpulse_dw.alerts`. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` to send HIGH alerts to Telegram as well.
 
 ## Live Ops Board (React)
 
 The analyst works in Metabase. The shift manager uses the Live Ops Board, which refreshes every 2 seconds:
 
 - **Live floor**: animated KPIs with sparklines, orders per minute, top sellers, branch leaderboard, anomaly feed,
-  stock-out countdown, and an animated pipeline map (PostgreSQL → Debezium → Kafka → Stream → ClickHouse) showing
+  stock-out countdown, and an animated pipeline map (PostgreSQL → Debezium → Kafka → each consumer, with its status and lag) showing
   latency, reconciliation and batch runs.
 - **Trends & forecast**: 30-day revenue per branch with a dashed 7-day forecast, click-to-focus branch totals, and a
   weekday × hour heatmap of busy times.
@@ -94,13 +112,31 @@ The Live Ops Board needs a login. All demo accounts use the password in `DEMO_US
 
 | Role | Account | Can do |
 |---|---|---|
-| Head manager (main branch) | `head.manager` | Every branch: live board, read-only query console, delete orders, all reports |
-| Branch manager (one per branch) | `manager.<branch>` e.g. `manager.rvf` | Own branch only: live board, read-only query console, delete orders (a reason is required), branch report |
-| Seller | `seller.<branch>` | Own branch's live board only. No query console, no Orders tab, no reports |
+| Super admin | `super.admin` | Everything in every branch: live board, read-only query console, delete orders, all reports, take orders in any branch (cash or QR), and the **Branches** tab to add a branch and add or replace its manager |
+| Branch manager (one per branch) | `manager.<branch>` e.g. `manager.rvf` | Own branch only, full history: take orders, live board, read-only query console, view and delete orders (a reason is required), approve or reject refund requests, add and switch off sellers, branch report |
+| Seller | `seller.<branch>` | Own branch only, last 7 days: take orders, and view the live board, trends and orders. Can ask for a refund, but cannot delete or change an order. No query console, no reports |
 
 Branch codes: `bkk1 rvf ttp srp btb kpt`.
 
-The rules are enforced in three places, not just the UI: the API checks `common/roles.py`, Postgres only lets the app delete through `delete_order()` (which re-checks role and branch and keeps a full copy in `order_deletions`), and the query console connects to ClickHouse as a read-only user whose row policies hide other branches.
+The rules are enforced in three places, not just the UI: the API checks `common/roles.py`, Postgres only lets the app delete through `delete_order()` (which re-checks role and branch and keeps a full copy in `order_deletions`) and write through `place_order()`, `request_refund()`, `decide_refund()`, `create_branch()`, `create_branch_manager()`, `create_seller()` and `set_seller_active()`, and the query console connects to ClickHouse as a read-only user whose row policies hide other branches.
+
+## Taking an order
+
+Sellers, branch managers and the super admin (who picks the branch) get a **New order** tab: tap the drinks, choose **Cash** or **QR**, and place the order. A loyalty card number is optional; without one the customer counts as a walk-in. Prices come from the database, not the browser. The order takes the same route as a simulated one (stock, Debezium, Kafka, ClickHouse), so it reaches the live board within seconds.
+
+**How customers paid** on the live floor splits today's orders into cash, QR (ABA and Wing) and card or delivery app, with loyalty members and walk-ins for each. The Orders tab has a payment filter.
+
+## Adding a branch
+
+Sign in as `super.admin`, open **Branches** and press **Add branch**, then add its manager. The branch gets opening stock and its own read-only query user, and it appears on the live board through CDC. The simulator starts selling there once the branch has a manager. A branch has one manager.
+
+## Refunds
+
+A seller cannot change an order. In **Orders** they press the arrow next to it and give a reason. The branch manager sees a red count on the Orders tab, then approves or rejects. Only an approval marks the order refunded, and that change goes through Debezium and Kafka like any other, so the refund alerts see it. Stock is not returned, because the drink was made.
+
+## Staff accounts
+
+Branch managers add sellers to their own branch and switch accounts off in **Staff**. The super admin can do it for any branch and can replace a manager in **Branches**. Accounts are switched off, never deleted, so old orders and logs keep their names. Everyone changes their own password with the key button at the top right, which signs out their other devices.
 
 ## Daily reports (21:00)
 

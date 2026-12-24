@@ -1,4 +1,4 @@
-# One image for every BrewPulse Python service (stream, simulator, batch, liveboard,
+# One image for every BrewPulse Python service (stream, anomaly, notifier, simulator, batch, liveboard,
 # connector-init, metabase-init, app-init, reports); docker-compose.yml picks the command.
 
 # --- Stage 1: build the React Live Ops Board -------------------------------

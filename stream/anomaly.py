@@ -1,6 +1,6 @@
 """BrewPulse real-time anomaly engine.
 
-Runs inside the CDC consumer, on every change as it streams past. It keeps
+Runs inside the anomaly detector (stream/detector.py), on every change as it streams past. It keeps
 small in-memory state (rolling order statistics per branch, recent refunds
 per employee, last seen branch per loyalty card) and emits alerts.
 
@@ -63,20 +63,31 @@ class Alert:
         raw = f"{self.rule}|{self.key or self.order_id}"
         return hashlib.sha1(raw.encode()).hexdigest()[:20]
 
-    def as_row(self):
-        return (
-            self.alert_id, _naive(self.detected_at), _naive(self.event_time), self.rule, self.severity,
-            self.branch_id, self.order_id, self.employee_id, self.customer_id,
-            float(self.metric), float(self.threshold), self.message,
-        )
+    def as_event(self):
+        """The message published to the brewpulse.alerts topic."""
+        return {
+            "alert_id": self.alert_id, "detected_at": self.detected_at.isoformat(),
+            "event_time": self.event_time.isoformat(), "rule": self.rule, "severity": self.severity,
+            "branch_id": self.branch_id, "order_id": self.order_id, "employee_id": self.employee_id,
+            "customer_id": self.customer_id, "metric": float(self.metric), "threshold": float(self.threshold),
+            "message": self.message,
+        }
 
 
 ALERT_COLUMNS = ["alert_id", "detected_at", "event_time", "rule", "severity", "branch_id", "order_id",
                  "employee_id", "customer_id", "metric", "threshold", "message"]
 
 
-def _naive(value):
-    return value.astimezone(UTC).replace(tzinfo=None)
+def alert_row(event):
+    """A brewpulse.alerts message -> a row for the alerts table, or None if it is incomplete.
+
+    Messages from before the detector was split off lack some fields, and are already stored.
+    """
+    if not isinstance(event, dict) or any(c not in event for c in ALERT_COLUMNS):
+        return None
+    times = {k: datetime.fromisoformat(event[k]).astimezone(UTC).replace(tzinfo=None)
+             for k in ("detected_at", "event_time")}
+    return tuple(times.get(c, event[c]) for c in ALERT_COLUMNS)
 
 
 def haversine_km(lat1, lon1, lat2, lon2):

@@ -1,11 +1,13 @@
 """Logins, sessions and permission checks for the Live Ops Board API.
 
-The session is a signed cookie (HttpOnly, SameSite=Lax) holding only the user id.
+The session is a signed cookie (HttpOnly, SameSite=Lax) holding the user id
+and a fingerprint of the password hash, so changing a password ends every other session.
 Every request reloads the user, so a deactivated account or a changed role takes
 effect at once. Requests that change something must also carry the X-BrewPulse
 header, which a page on another site cannot add without CORS approval (CSRF guard).
 """
 
+import hashlib
 import json
 import secrets
 import threading
@@ -15,7 +17,7 @@ from dataclasses import asdict, dataclass
 from fastapi import Depends, HTTPException, Request
 
 from common.config import env, pg_connect, setup_logging
-from common.roles import ROLES, can, permissions_of
+from common.roles import HISTORY_DAYS, ROLES, can, permissions_of
 from common.security import hash_password, read_token, sign_token, verify_password
 
 log = setup_logging("auth")
@@ -31,6 +33,7 @@ _local = threading.local()
 _DUMMY_HASH = hash_password("timing-equaliser")
 _failures: dict[str, tuple[int, float]] = {}
 MAX_FAILURES, LOCK_SECONDS = 5, 300
+MIN_PASSWORD = 8
 
 
 def db():
@@ -57,9 +60,15 @@ class User:
     def can(self, permission):
         return can(self.role, permission)
 
+    @property
+    def history_days(self):
+        """Days this user may look back, counting today; None means no limit."""
+        return HISTORY_DAYS.get(self.role)
+
     def public(self):
         out = asdict(self)
         out["role_label"] = ROLES[self.role]
+        out["history_days"] = self.history_days
         out["permissions"] = permissions_of(self.role)
         return out
 
@@ -87,9 +96,8 @@ def audit(user_id, action, detail=None):
         log.warning("audit_log insert failed: %s", exc)
 
 
-def login(username: str, password: str):
+def check_password(key: str, password: str):
     """Return the User, or raise 401/429. Locks a username for 5 minutes after 5 bad passwords."""
-    key = (username or "").strip().lower()
     fails, until = _failures.get(key, (0, 0.0))
     if until > time.time():
         raise HTTPException(429, f"Too many attempts. Try again in {int(until - time.time()) // 60 + 1} min.")
@@ -101,23 +109,54 @@ def login(username: str, password: str):
         audit(user.id if user else None, "login_failed", {"username": key})
         raise HTTPException(401, "Wrong username or password")
     _failures.pop(key, None)
+    return user
+
+
+def login(username: str, password: str):
+    user = check_password((username or "").strip().lower(), password)
     with db().cursor() as cur:
         cur.execute("UPDATE app_users SET last_login_at = now() WHERE user_id = %s", (user.id,))
     audit(user.id, "login")
     return user
 
 
+def valid_password(password) -> str:
+    password = str(password or "")
+    if len(password) < MIN_PASSWORD:
+        raise HTTPException(400, f"Password must be at least {MIN_PASSWORD} characters")
+    return password
+
+
+def change_password(user: User, current: str, new: str):
+    new = valid_password(new)
+    try:
+        check_password(user.username, current)
+    except HTTPException as exc:
+        # 401 would tell the page that the session ended.
+        raise HTTPException(400, "Current password is wrong") if exc.status_code == 401 else exc
+    with db().cursor() as cur:
+        cur.execute("UPDATE app_users SET password_hash = %s WHERE user_id = %s", (hash_password(new), user.id))
+    audit(user.id, "change_password")
+
+
+def _fingerprint(stored_hash: str) -> str:
+    return hashlib.sha256(stored_hash.encode()).hexdigest()[:16]
+
+
 def session_token(user: User):
-    return sign_token({"uid": user.id}, SECRET, TTL_SECONDS)
+    _, stored = _load("u.user_id = %s", user.id)
+    return sign_token({"uid": user.id, "pw": _fingerprint(stored)}, SECRET, TTL_SECONDS)
 
 
 def current_user(request: Request) -> User:
     payload = read_token(request.cookies.get(COOKIE, ""), SECRET)
     if not payload:
         raise HTTPException(401, "Please log in")
-    user, _ = _load("u.user_id = %s", int(payload["uid"]))
+    user, stored = _load("u.user_id = %s", int(payload["uid"]))
     if user is None:
         raise HTTPException(401, "This account is no longer active")
+    if payload.get("pw") != _fingerprint(stored):
+        raise HTTPException(401, "Please log in again")
     if request.method not in ("GET", "HEAD") and request.headers.get("X-BrewPulse") != "1":
         raise HTTPException(403, "Missing X-BrewPulse header")
     return user

@@ -1,23 +1,35 @@
 """Who can do what in BrewPulse. One place, used by the API and the setup script.
 
-    head_manager    one account, based at the main branch (BKK1); sees and manages every branch
-    branch_manager  one per branch; sees and manages only their own branch
-    seller          front-of-house staff; sees their own branch's live board, nothing else
+    super_admin     runs the chain: sees and manages every branch, takes orders in any of
+                    them, and adds branches and their managers
+    branch_manager  one per branch; sees and manages only their own branch: takes orders,
+                    decides refund requests, adds and switches off its sellers
+    seller          front-of-house staff; takes orders and asks for refunds; otherwise view only,
+                    own branch, last 7 days
 """
 
 ROLES = {
-    "head_manager": "Head manager",
+    "super_admin": "Super admin",
     "branch_manager": "Branch manager",
     "seller": "Seller",
 }
 
 PERMISSIONS = {
-    "view_board": {"head_manager", "branch_manager", "seller"},
-    "run_query": {"head_manager", "branch_manager"},
-    "delete_orders": {"head_manager", "branch_manager"},
-    "view_reports": {"head_manager", "branch_manager"},
-    "all_branches": {"head_manager"},
+    "view_board": {"super_admin", "branch_manager", "seller"},
+    "run_query": {"super_admin", "branch_manager"},
+    "delete_orders": {"super_admin", "branch_manager"},
+    "view_reports": {"super_admin", "branch_manager"},
+    "all_branches": {"super_admin"},
+    "view_orders": {"super_admin", "branch_manager", "seller"},
+    "take_orders": {"super_admin", "branch_manager", "seller"},
+    "request_refund": {"seller"},
+    "decide_refund": {"super_admin", "branch_manager"},
+    "manage_staff": {"super_admin", "branch_manager"},
+    "manage_branches": {"super_admin"},
 }
+
+# How far back a role may look, in days counting today. Roles not listed here see everything.
+HISTORY_DAYS = {"seller": 7}
 
 
 def can(role: str, permission: str) -> bool:

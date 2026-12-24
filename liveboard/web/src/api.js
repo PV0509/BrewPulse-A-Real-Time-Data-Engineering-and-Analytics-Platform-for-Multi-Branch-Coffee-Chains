@@ -44,7 +44,7 @@ export function useSession() {
 
   const login = useCallback(async (username, password) => {
     if (state.demo) {
-      const user = DEMO_USERS.find((u) => u.username === username.trim().toLowerCase());
+      const user = DEMO_USERS.find((u) => u.username === username.trim().toLowerCase() && !u.off);
       if (!user) throw new Error('Wrong username or password');
       setState({ status: 'user', user, demo: true });
       return;
@@ -58,7 +58,14 @@ export function useSession() {
     setState((s) => ({ ...s, status: 'anon', user: null }));
   }, [state.demo]);
 
-  return { ...state, login, logout };
+  // Reload the user, e.g. after adding a branch, so the branch picker knows about it.
+  const refresh = useCallback(async () => {
+    if (state.demo) { setState((s) => ({ ...s, user: { ...s.user, branches: [...s.user.branches] } })); return; }
+    const user = await api('/api/me').catch(() => null);
+    if (user) setState((s) => ({ ...s, user }));
+  }, [state.demo]);
+
+  return { ...state, login, logout, refresh };
 }
 
 /**
@@ -109,18 +116,18 @@ export function useLiveSnapshot(branch, demo) {
   return { data, status, history: history.current };
 }
 
-export function useTrends(branch, demo) {
+export function useTrends(branch, demo, days) {
   const [trends, setTrends] = useState(null);
   useEffect(() => {
     setTrends(null);
-    if (demo) { setTrends(demoTrends(branch)); return undefined; }
+    if (demo) { setTrends(demoTrends(branch, days)); return undefined; }
     let alive = true;
     const qs = branch ? `?branch=${encodeURIComponent(branch)}` : '';
     const load = () => api(`/api/trends${qs}`).then((t) => alive && setTrends(t)).catch(() => {});
     load();
     const id = setInterval(load, 60000);
     return () => { alive = false; clearInterval(id); };
-  }, [branch, demo]);
+  }, [branch, demo, days]);
   return trends;
 }
 
