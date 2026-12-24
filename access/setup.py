@@ -1,6 +1,7 @@
 """Set up logins and permissions. Idempotent: the app-init service runs it on every start.
 
 PostgreSQL
+  * menu             items added after the first release (access/menu.py)
   * app_users        the people who log in (super admin, branch managers, sellers)
   * order_deletions  every deleted order, who deleted it and why (full copy of the order)
   * audit_log        logins, queries and deletions
@@ -24,6 +25,7 @@ import threading
 import psycopg
 from psycopg import sql
 
+from access.menu import add_menu
 from common.config import clickhouse_client, env, pg_connect, pg_dsn, setup_logging
 from common.security import hash_password
 
@@ -583,7 +585,9 @@ def setup_postgres():
         cur.execute(sql.SQL(PG_GRANTS).format(db=sql.Identifier(env("POSTGRES_DB", "brewpulse_oltp"))))
         with conn.transaction():
             seeded = seed_users(cur, default_pw)
-    log.info("PostgreSQL: app role, tables and delete_order() ready; %d new account(s)", seeded)
+            new_items = add_menu(cur)
+    log.info("PostgreSQL: app role, tables and delete_order() ready; %d new account(s), %d new menu item(s)",
+             seeded, new_items)
 
 
 def seed_users(cur, default_pw):

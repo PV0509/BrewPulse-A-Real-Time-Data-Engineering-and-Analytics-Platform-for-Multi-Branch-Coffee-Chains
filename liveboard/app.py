@@ -17,7 +17,7 @@ import urllib.request
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 
 from common.config import clickhouse_client, env
@@ -335,8 +335,9 @@ def api_place_order(body: dict = Body(...), user: User = Depends(require("take_o
 
 
 @app.get("/api/me/sales")
-def api_my_sales(user: User = Depends(require("take_orders"))):
-    return orders.my_sales(user)
+def api_my_sales(day: date | None = Query(None, ge=date(2020, 1, 1), le=date(2100, 1, 1)),
+                 user: User = Depends(require("take_orders"))):
+    return orders.my_sales(user, day)
 
 
 @app.get("/api/best-sellers")

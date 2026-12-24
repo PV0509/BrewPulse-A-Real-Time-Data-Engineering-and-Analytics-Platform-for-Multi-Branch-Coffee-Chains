@@ -307,12 +307,17 @@ export function demoDeletedOrders(branch) {
 
 /* ------------------------------------------------------------------ demo counter */
 
+const CATEGORIES = ['Coffee', 'Tea', 'Frappe', 'Soda', 'Bakery', 'Food'];
 const MENU = [
   ['Espresso', 'Coffee', 1.5], ['Hot Americano', 'Coffee', 2], ['Iced Americano', 'Coffee', 2.25], ['Hot Latte', 'Coffee', 2.75],
   ['Iced Latte', 'Coffee', 3], ['Cappuccino', 'Coffee', 2.75], ['Mocha', 'Coffee', 3.25], ['Caramel Macchiato', 'Coffee', 3.5],
   ['Khmer Iced Coffee', 'Coffee', 2], ['Matcha Latte', 'Tea', 3.25], ['Iced Lemon Tea', 'Tea', 1.75], ['Caramel Frappe', 'Frappe', 3.75],
+  ['Matcha Frappe', 'Frappe', 3.95], ['Mocha Frappe', 'Frappe', 3.95], ['Cookies and Cream Frappe', 'Frappe', 4.25], ['Strawberry Frappe', 'Frappe', 3.95],
+  ['Thai Milk Tea', 'Tea', 2.5], ['Peach Iced Tea', 'Tea', 2.25], ['Hot Green Tea', 'Tea', 1.75],
   ['Passion Fruit Soda', 'Soda', 2.25], ['Butter Croissant', 'Bakery', 1.75], ['Banana Cake', 'Bakery', 1.5], ['Chicken Sandwich', 'Food', 3.5],
-].map(([name, category, price], i) => ({ id: i + 1, name, category, size: 'Regular', price }));
+  ['Ham and Cheese Toast', 'Food', 3.25], ['Fried Rice', 'Food', 3.75], ['French Fries', 'Food', 2.25],
+].map(([name, category, price], i) => ({ id: i + 1, name, category, size: 'Regular', price }))
+  .sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category));
 export const demoMenu = () => MENU;
 
 export function demoPlaceOrder({ branch, items, payment, loyalty_card: card }, user) {
@@ -332,12 +337,12 @@ export function demoPlaceOrder({ branch, items, payment, loyalty_card: card }, u
 }
 
 export const demoBestSellers = (branch) => [['Iced Latte', 1840], ['Khmer Iced Coffee', 1715], ['Matcha Latte', 1290], ['Cappuccino', 1105], ['Mocha', 860]]
-  .map(([name, qty]) => ({ name, qty: branch ? Math.round(qty / 6) : qty }));
+  .map(([name, qty]) => ({ name, qty: branch ? Math.round(qty / 6) : qty, today: Math.round(qty / (branch ? 130 : 22)) }));
 
-export function demoMySales(user) {
+export function demoMySales(user, onDay) {
   if (!demoOrderList) demoOrderList = makeOrders();
   const day = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Phnom_Penh' });
-  const mine = demoOrderList.filter((o) => o.employee === user.full_name && o.status === 'completed' && day(o.ordered_at) === day(Date.now()));
+  const mine = demoOrderList.filter((o) => o.employee === user.full_name && o.status === 'completed' && day(o.ordered_at) === day(onDay ? `${onDay}T12:00:00+07:00` : Date.now()));
   const qty = {};
   mine.forEach((o) => o.items.split(', ').forEach((line) => { const [name, n] = line.split(' ×'); qty[name] = (qty[name] || 0) + Number(n); }));
   const paid = (group) => +mine.filter((o) => PAYMENT_GROUPS[group].includes(o.payment_method)).reduce((a, o) => a + o.total_amount, 0).toFixed(2);

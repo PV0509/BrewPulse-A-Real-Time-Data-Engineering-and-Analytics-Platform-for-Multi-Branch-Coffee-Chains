@@ -149,7 +149,7 @@ export function TopProducts({ rows }) {
 }
 
 const PAYMENT_KINDS = [
-  { method: 'cash', label: 'Cash', icon: Banknote, color: '#12563f' },
+  { method: 'cash', label: 'Cash', icon: Banknote, color: '#a5566a' },
   { method: 'qr', label: 'QR', icon: QrCode, color: '#2f6fb3' },
   { method: 'other', label: 'Card and delivery app', icon: CreditCard, color: '#7a4fb5' },
 ];

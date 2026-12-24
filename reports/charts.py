@@ -6,13 +6,13 @@ report is one self-contained HTML file that opens anywhere and prints cleanly.
 
 from html import escape
 
-INK = "#2b2118"
-MUTED = "#8a7b6f"
-GRID = "#efe7df"
-ACCENT = "#d9772f"
-ACCENT_SOFT = "#f2a541"
-TYPICAL = "#b8aa9c"
-PALETTE = ["#d9772f", "#3f9f95", "#d0525e", "#4f8fd0", "#9a72cf", "#7fa63a", "#c9a227", "#8a7b6f"]
+INK = "#2c2747"
+MUTED = "#635c79"
+GRID = "#e8e4f0"
+ACCENT = "#a5566a"
+ACCENT_SOFT = "#d58f86"
+TYPICAL = "#b3aac6"
+PALETTE = ["#a5566a", "#2f6fb3", "#d9873f", "#7a4fb5", "#0f7f76", "#5c7d18", "#c9a227", "#8a849c"]
 
 
 def _fmt_money(v):

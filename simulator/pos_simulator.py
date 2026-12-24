@@ -32,6 +32,8 @@ PRODUCT_WEIGHT = {
     "COF-ESP": 3, "COF-AMH": 5, "COF-AMI": 9, "COF-LAT": 6, "COF-LTI": 11, "COF-CAP": 5, "COF-MOC": 4,
     "COF-CRM": 6, "COF-KIC": 12, "TEA-MAT": 5, "TEA-LEM": 5, "FRP-CAR": 4, "SOD-PAS": 4,
     "BAK-CRO": 4, "BAK-BAN": 3, "FOO-SAN": 3,
+    "FRP-MAT": 3, "FRP-MOC": 3, "FRP-COO": 3, "FRP-STR": 2, "TEA-THA": 5, "TEA-PEA": 3, "TEA-GRN": 2,
+    "FOO-HCT": 2, "FOO-RIC": 3, "FOO-FRI": 3,
 }
 CHANNELS = (["walk_in", "pickup", "delivery"], [0.62, 0.18, 0.20])
 PAYMENTS_IN_STORE = (["cash", "card", "aba_qr", "wing"], [0.30, 0.12, 0.50, 0.08])

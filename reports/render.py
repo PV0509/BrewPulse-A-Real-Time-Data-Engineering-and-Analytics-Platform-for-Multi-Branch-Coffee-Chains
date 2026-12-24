@@ -5,8 +5,8 @@ from html import escape
 
 from reports import charts
 
-BRANCH_COLORS = {"BKK1": "#d9772f", "RVF": "#3f9f95", "TTP": "#d0525e", "SRP": "#4f8fd0", "BTB": "#9a72cf",
-                 "KPT": "#7fa63a"}
+BRANCH_COLORS = {"BKK1": "#b8620a", "RVF": "#0f7f76", "TTP": "#bf3b4a", "SRP": "#2f6fb3", "BTB": "#7a4fb5",
+                 "KPT": "#5c7d18"}
 RULE_NAMES = {
     "LARGE_ORDER": "Large order", "HEAVY_DISCOUNT": "Heavy discount", "PRICE_OVERRIDE": "Price override",
     "REFUND_BURST": "Refund burst", "IMPOSSIBLE_TRAVEL": "Impossible travel", "STOCK_OUT": "Stock out",
@@ -109,7 +109,7 @@ def render(d):
     ])
 
     hourly = charts.line_chart(d["hourly"])
-    products = charts.hbar(d["products"], "name", "revenue", width=440, color="#d9772f",
+    products = charts.hbar(d["products"], "name", "revenue", width=440, color=charts.ACCENT,
                            fmt=lambda v: money(v, 0), sub_key="qty_label")
     pay_svg, pay_legend = charts.donut([(p["name"], p["revenue"]) for p in d["payments"]], label="by payment")
     cat_svg, cat_legend = charts.donut([(c["name"], c["revenue"]) for c in d["categories"]], label="by category")
@@ -230,31 +230,31 @@ def render(d):
 
 
 CSS = """
-:root { --ink:#2b2118; --muted:#8a7b6f; --line:#eee5dc; --bg:#faf7f3; --card:#fff; --accent:#d9772f; --ok:#2f9a62; --bad:#c8453a; --warn:#b7871b; }
+:root { --ink:#2c2747; --muted:#635c79; --line:#e8e4f0; --bg:#f3f1f8; --card:#fff; --accent:#a5566a; --ok:#17734a; --bad:#b3261e; --warn:#855700; }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-font-smoothing:antialiased; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 "IBM Plex Sans", Inter, "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-font-smoothing:antialiased; }
 main { max-width: 1000px; margin: 0 auto; padding: 28px 24px 40px; }
 .muted { color: var(--muted); } .bad { color: var(--bad); } .ok { color: var(--ok); }
-code { font: 12px "JetBrains Mono", ui-monospace, monospace; background:#f4ede6; padding:1px 6px; border-radius:5px; }
+code { font: 12px "JetBrains Mono", ui-monospace, monospace; background:#ece8f3; padding:1px 6px; border-radius:5px; }
 
 .hero { display:grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items:center; padding: 22px 26px; border-radius: 20px;
-  background: linear-gradient(120deg, #2b1d14, #4a2e1c 60%, #6b3f20); color:#fbefe3; box-shadow: 0 14px 40px rgba(60,35,15,.18); }
+  background:var(--ink); color:#fff; }
 .brand { display:flex; gap:10px; align-items:center; }
-.brand .logo { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:20px; background: linear-gradient(135deg,#ffc477,#d9772f); }
-.brand b { font-size:17px; letter-spacing:-.3px; display:block; } .brand b span { color:#ffbf72; } .brand small { color:#d7bfa9; font-size:11.5px; }
-.hero h1 { margin:0; font-size:26px; letter-spacing:-.6px; } .hero p { margin:2px 0 0; color:#e3cdb8; }
-.hero-meta { text-align:right; color:#d7bfa9; font-size:12px; }
+.brand .logo { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; font-size:20px; background:var(--accent); }
+.brand b { font-size:17px; letter-spacing:-.3px; display:block; } .brand b span { color:#f3bfa8; } .brand small { color:#c9c2dc; font-size:11.5px; }
+.hero h1 { margin:0; font-size:26px; letter-spacing:-.6px; } .hero p { margin:2px 0 0; color:#dcd6e8; }
+.hero-meta { text-align:right; color:#c9c2dc; font-size:12px; }
 
 .summary { display:grid; grid-template-columns: 1.55fr 1fr; gap:16px; margin-top:18px; }
 .kpis { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; }
 .kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; }
-.kpi-t { color:var(--muted); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.7px; }
+.kpi-t { color:var(--muted); font-size:11.5px; font-weight:600; }
 .kpi-v { font-size:24px; font-weight:800; letter-spacing:-.6px; margin:2px 0 6px; font-variant-numeric: tabular-nums; }
 .kpi-n { color:var(--muted); font-size:12px; margin-top:6px; }
 .chip { display:inline-block; font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap; }
-.chip.up { background:#e3f4ea; color:var(--ok); } .chip.down { background:#fbe6e3; color:var(--bad); } .chip.flat { background:#f1ece6; color:var(--muted); }
-.highlights { background: #fff8ef; border:1px solid #f3dfc5; border-radius:14px; padding:14px 18px; }
-.highlights h3 { margin:0 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.7px; color:var(--accent); }
+.chip.up { background:#e5f3eb; color:var(--ok); } .chip.down { background:#fbeceb; color:var(--bad); } .chip.flat { background:#ece8f3; color:var(--muted); }
+.highlights { background:#fbe5d6; border:1px solid #f3d3bf; border-radius:14px; padding:14px 18px; }
+.highlights h3 { margin:0 0 6px; font-size:14px; color:#8d4458; }
 .highlights ul { margin:0; padding-left:18px; } .highlights li { margin:6px 0; }
 
 section { margin-top: 26px; break-inside: avoid; }
@@ -273,7 +273,7 @@ svg .val { fill: var(--ink); font-size: 12px; font-weight: 700; } svg .peak { fi
 svg .donut-v { fill: var(--ink); font-size: 17px; font-weight: 800; }
 .legend-row { display:flex; gap:18px; color:var(--muted); font-size:12px; margin-bottom:6px; }
 .sw { display:inline-block; width:18px; height:0; vertical-align:middle; margin-right:6px; border-top:3px solid var(--accent); }
-.sw.typical { border-top:2px dashed #b8aa9c; }
+.sw.typical { border-top:2px dashed #b3aac6; }
 .mixes { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
 .mix svg.donut { width: 150px; height:150px; display:block; margin: 0 auto 8px; }
 ul.legend { list-style:none; margin:0; padding:0; font-size:12.5px; }
@@ -289,9 +289,9 @@ tr:last-child td { border-bottom:0; }
 .sub { font-size: 11.5px; margin-left: 15px; } .l { text-align:left; }
 .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
 .sev { font-size:10.5px; font-weight:800; text-transform:uppercase; padding:2px 7px; border-radius:999px; letter-spacing:.4px; }
-.sev.high { background:#fbe6e3; color:var(--bad); } .sev.medium { background:#fbf1d9; color:var(--warn); } .sev.low { background:#e6eef9; color:#3d6fa8; }
+.sev.high { background:#fbeceb; color:var(--bad); } .sev.medium { background:#fdf3dc; color:var(--warn); } .sev.low { background:#e6eef9; color:#3d6fa8; }
 .rules { display:flex; flex-wrap:wrap; gap:10px; margin-bottom: 12px; }
-.rule { display:flex; align-items:baseline; gap:6px; padding:8px 12px; background:#faf6f1; border:1px solid var(--line); border-radius:12px; }
+.rule { display:flex; align-items:baseline; gap:6px; padding:8px 12px; background:#f8f6fb; border:1px solid var(--line); border-radius:12px; }
 .rule b { font-size:18px; } .rule span { color: var(--muted); font-size:12.5px; } .rule em { font-style:normal; font-size:11.5px; font-weight:700; }
 .calm { color: var(--muted); margin: 4px 0; }
 .panel h3:not(:first-child) { margin-top: 18px; }

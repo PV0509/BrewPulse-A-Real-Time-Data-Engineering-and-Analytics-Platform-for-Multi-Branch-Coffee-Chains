@@ -122,7 +122,7 @@ The rules are enforced in three places, not just the UI: the API checks `common/
 
 ## Taking an order
 
-Sellers, branch managers and the super admin (who picks the branch) get a **New order** tab: tap the drinks, choose **Cash** or **QR**, and place the order. A loyalty card number is optional; without one the customer counts as a walk-in. Prices come from the database, not the browser. The order takes the same route as a simulated one (stock, Debezium, Kafka, ClickHouse), so it reaches the live board within seconds.
+Sellers, branch managers and the super admin (who picks the branch) get a **New order** tab: tap the drinks, choose **Cash** or **QR**, and place the order. A loyalty card number is optional; without one the customer counts as a walk-in. Prices come from the database, not the browser. The menu has 26 items; the ones added after the first release are in `access/menu.py` with their recipes and opening stock, and `app-init` adds any that are missing. The order takes the same route as a simulated one (stock, Debezium, Kafka, ClickHouse), so it reaches the live board within seconds.
 
 **How customers paid** on the live floor splits today's orders into cash, QR (ABA and Wing) and card or delivery app, with loyalty members and walk-ins for each. The Orders tab has a payment filter.
 
@@ -136,7 +136,7 @@ A seller cannot change an order. In **Orders** they press **Refund** next to it 
 
 ## My sales today
 
-Sellers and managers never type in a daily total: every order placed in **New order** is counted at once. The **My sales today** box on that page shows what they sold today, split into cash and QR, so they can check the cash drawer before closing. Refunded orders are left out.
+Sellers and managers never type in a daily total: every order placed in **New order** is counted at once. The bar at the top of that page keeps their sales today up to date, and one click on **Today's total** shows it split into cash and QR with every item sold, so they can check the cash drawer before closing. The same box can show any earlier day. **Best-selling drinks** shows the branch's top five this month, how many of each were sold today, and a **+** that adds one to the order. Refunded orders are left out.
 
 ## Telegram bot
 

@@ -77,7 +77,8 @@ def http_error(exc: psycopg.Error, fallback: str):
 def menu():
     with db().cursor() as cur:
         cur.execute("""SELECT product_id, sku, product_name, category, size, unit_price
-                       FROM products WHERE is_active ORDER BY product_id""")
+                       FROM products WHERE is_active
+                       ORDER BY array_position(ARRAY['Coffee','Tea','Frappe','Soda','Bakery','Food'], category), product_id""")
         return [{"id": r[0], "sku": r[1], "name": r[2], "category": r[3], "size": r[4], "price": float(r[5])}
                 for r in cur.fetchall()]
 
@@ -94,11 +95,13 @@ def place(user: User, payment: str, items, loyalty_card: str = "", branch_id=Non
 
 
 MY_SALES_SQL = """
-    WITH mine AS (
+    WITH d AS (SELECT coalesce(%(day)s::date, (now() AT TIME ZONE 'Asia/Phnom_Penh')::date) AS day),
+    mine AS (
         SELECT o.order_id, o.payment_method, o.total_amount
-        FROM orders o JOIN app_users u ON u.employee_id = o.employee_id
-        WHERE u.user_id = %s AND o.status = 'completed'
-          AND o.ordered_at >= (now() AT TIME ZONE 'Asia/Phnom_Penh')::date::timestamp AT TIME ZONE 'Asia/Phnom_Penh'
+        FROM d CROSS JOIN orders o JOIN app_users u ON u.employee_id = o.employee_id
+        WHERE u.user_id = %(user)s AND o.status = 'completed'
+          AND o.ordered_at >= d.day::timestamp AT TIME ZONE 'Asia/Phnom_Penh'
+          AND o.ordered_at < (d.day + 1)::timestamp AT TIME ZONE 'Asia/Phnom_Penh'
     )
     SELECT (SELECT count(*) FROM mine),
            (SELECT coalesce(json_object_agg(payment_method, total), '{}')
@@ -109,26 +112,29 @@ MY_SALES_SQL = """
 """
 
 
-def my_sales(user: User):
-    """What this person sold today, for checking the cash drawer. Refunded and voided orders do not count."""
+def my_sales(user: User, day=None):
+    """What this person sold on one day (today if not given), for checking the cash drawer. Refunded and voided orders do not count."""
     with db().cursor() as cur:
-        cur.execute(MY_SALES_SQL, (user.id,))
+        cur.execute(MY_SALES_SQL, {"user": user.id, "day": day})
         count, paid, items = cur.fetchone()
     out = {k: round(sum(float(paid.get(m, 0)) for m in methods), 2) for k, methods in PAYMENT_GROUPS.items()}
     return {"orders": count, "items": items, **out, "total": round(sum(out.values()), 2)}
 
 
 def best_sellers(branch, limit=5):
-    """The most sold drinks this calendar month. Cups only: sellers may see this, but not revenue."""
+    """The most sold drinks this calendar month, and how many of each were sold today.
+    Cups only: sellers may see this, but not revenue."""
     with db().cursor() as cur:
         cur.execute("""
-            SELECT p.product_name, sum(i.quantity) AS qty
+            SELECT p.product_name, sum(i.quantity) AS qty,
+                   coalesce(sum(i.quantity) FILTER (WHERE o.ordered_at >=
+                       (now() AT TIME ZONE 'Asia/Phnom_Penh')::date::timestamp AT TIME ZONE 'Asia/Phnom_Penh'), 0) AS today
             FROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)
             WHERE o.status = 'completed' AND p.category NOT IN ('Bakery', 'Food')
               AND o.ordered_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Phnom_Penh') AT TIME ZONE 'Asia/Phnom_Penh'
               AND (%(branch)s::smallint IS NULL OR o.branch_id = %(branch)s::smallint)
             GROUP BY 1 ORDER BY qty DESC, 1 LIMIT %(limit)s""", {"branch": branch["id"] if branch else None, "limit": limit})
-        return [{"name": name, "qty": int(qty)} for name, qty in cur.fetchall()]
+        return [{"name": name, "qty": int(qty), "today": int(today)} for name, qty, today in cur.fetchall()]
 
 
 def refunds(branch, days=None, limit=50):
