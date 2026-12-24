@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, ExternalLink, FileText, Printer, RefreshCw, Siren } from 'lucide-react';
+import { ExternalLink, Printer, RefreshCw, Siren } from 'lucide-react';
 import { api, usd } from './api';
 import { Card, branchColor } from './components';
 import { demoReports } from './demo';
@@ -41,7 +41,7 @@ export default function Reports({ user, demo }) {
 
   return (
     <main className="grid reports-page">
-      <Card title="Daily reports" icon={CalendarClock} className="span4 report-list-card"
+      <Card title="Daily reports" className="span4 report-list-card"
         right={<button className="btn primary" onClick={runNow} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> {busy ? 'Building…' : 'Build today now'}</button>}>
         <p className="note lead">Built automatically every evening at <b>21:00</b>. {user.permissions.includes('all_branches') ? 'You see the chain report and every branch.' : `You see ${user.branch_code}'s reports.`}</p>
         {msg && <div className="form-info">{msg}</div>}
@@ -77,7 +77,7 @@ export default function Reports({ user, demo }) {
         )}
       </Card>
 
-      <Card title={open ? `${open.scope === 'CHAIN' ? 'Whole chain' : open.scope_name} · ${dayLabel(open.date)}` : 'Report'} icon={FileText} className="span8 report-view-card"
+      <Card title={open ? `${open.scope === 'CHAIN' ? 'Whole chain' : open.scope_name} · ${dayLabel(open.date)}` : 'Report'} className="span8 report-view-card"
         right={open && (
           <div className="filters">
             <button className="btn ghost" onClick={print}><Printer size={14} /> Print / PDF</button>

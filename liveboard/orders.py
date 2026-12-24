@@ -118,6 +118,19 @@ def my_sales(user: User):
     return {"orders": count, "items": items, **out, "total": round(sum(out.values()), 2)}
 
 
+def best_sellers(branch, limit=5):
+    """The most sold drinks this calendar month. Cups only: sellers may see this, but not revenue."""
+    with db().cursor() as cur:
+        cur.execute("""
+            SELECT p.product_name, sum(i.quantity) AS qty
+            FROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)
+            WHERE o.status = 'completed' AND p.category NOT IN ('Bakery', 'Food')
+              AND o.ordered_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Phnom_Penh') AT TIME ZONE 'Asia/Phnom_Penh'
+              AND (%(branch)s::smallint IS NULL OR o.branch_id = %(branch)s::smallint)
+            GROUP BY 1 ORDER BY qty DESC, 1 LIMIT %(limit)s""", {"branch": branch["id"] if branch else None, "limit": limit})
+        return [{"name": name, "qty": int(qty)} for name, qty in cur.fetchall()]
+
+
 def refunds(branch, days=None, limit=50):
     """Refund requests, the ones waiting for a decision first."""
     with db().cursor() as cur:

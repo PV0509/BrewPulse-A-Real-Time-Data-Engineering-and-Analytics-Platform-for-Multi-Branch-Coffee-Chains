@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import cafe from './assets/login.webp';
-import { Building2, Coffee, Lock, LogIn, Store, User } from 'lucide-react';
+import { Coffee, Lock, LogIn, User } from 'lucide-react';
 import { PasswordInput } from './Form';
 
 const QUICK = [
-  { username: 'super.admin', icon: Building2, title: 'Super admin', text: 'Everything, every branch, plus add branches and managers' },
-  { username: 'manager.rvf', icon: Store, title: 'Branch manager · RVF', text: 'Riverside only · take orders · query · delete · RVF reports' },
-  { username: 'seller.rvf', icon: User, title: 'Seller · RVF', text: 'Take orders · view Riverside, last 7 days' },
+  { username: 'super.admin', title: 'Super admin', text: 'Everything, every branch, plus add branches and managers' },
+  { username: 'manager.rvf', title: 'Branch manager · RVF', text: 'Riverside only · take orders · query · delete · RVF reports' },
+  { username: 'seller.rvf', title: 'Seller · RVF', text: 'Take orders and ask for refunds' },
 ];
 
 export default function Login({ onLogin, demo, notice }) {
@@ -23,16 +23,14 @@ export default function Login({ onLogin, demo, notice }) {
 
   return (
     <div className="login-wrap">
-      <div className="login-photo" style={{ backgroundImage: `url(${cafe})` }}>
-        <div><h2>Every branch, every cup, live.</h2><p>Take orders, watch sales and look after your team in one place.</p></div>
-      </div>
+      <div className="login-photo" style={{ backgroundImage: `url(${cafe})` }} />
       <div className="login-side">
       <div className="login card">
         <div className="login-brand">
           <div className="logo"><Coffee size={22} strokeWidth={2.4} /></div>
           <div>
-            <h1>Brew<span>Pulse</span></h1>
-            <div className="muted small">Operations for every coffee branch</div>
+            <h1>BrewPulse</h1>
+            <div className="muted small">Staff sign-in</div>
           </div>
         </div>
         {notice && !error && <div className="form-info" role="status">{notice}</div>}
@@ -55,10 +53,9 @@ export default function Login({ onLogin, demo, notice }) {
         {demo && (
           <div className="quick">
             <div className="quick-title">Demo mode: no backend, so pick a role</div>
-            {QUICK.map(({ username: u, icon: Icon, title, text }) => (
+            {QUICK.map(({ username: u, title, text }) => (
               <button key={u} className="quick-btn" onClick={(e) => submit(e, u)} disabled={busy}>
-                <span className="quick-icon"><Icon size={16} /></span>
-                <span><b>{title}</b><small>{text}</small></span>
+                <b>{title}</b><small>{text}</small>
               </button>
             ))}
           </div>

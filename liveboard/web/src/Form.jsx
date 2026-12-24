@@ -33,7 +33,7 @@ export function PasswordInput({ icon: Icon, onChange, ...props }) {
   );
 }
 
-export function Dialog({ title, icon: Icon, intro, submitLabel, cancel = true, ready = true, onClose, onSubmit, children }) {
+export function Dialog({ title, intro, submitLabel, cancel = true, ready = true, onClose, onSubmit, children }) {
   useEscape(onClose);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,6 @@ export function Dialog({ title, icon: Icon, intro, submitLabel, cancel = true, r
     <div className="modal-back">
       <form className="modal card" role="dialog" aria-modal="true" aria-label={title} onSubmit={submit}>
         <button type="button" className="icon-btn close" onClick={onClose} aria-label="Close"><X size={16} /></button>
-        <div className="modal-icon add"><Icon size={20} /></div>
         <h3>{title}</h3>
         {intro && <p className="muted">{intro}</p>}
         {children}

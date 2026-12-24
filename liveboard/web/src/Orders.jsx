@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, History, Receipt, RefreshCw, Search, Trash2, Undo2, X } from 'lucide-react';
+import { Check, RefreshCw, Search, Trash2, Undo2, X } from 'lucide-react';
 import { api, usd } from './api';
 import { Card, Tag, branchColor } from './components';
 import { demoDecideRefund, demoDeleteOrder, demoDeletedOrders, demoOrders, demoRefunds, demoRequestRefund } from './demo';
@@ -26,7 +26,6 @@ function ReasonDialog({ title, icon: Icon, children, placeholder, submitLabel, d
     <div className="modal-back" onClick={onCancel}>
       <form className="modal card" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <button type="button" className="icon-btn close" onClick={onCancel} aria-label="Close"><X size={16} /></button>
-        <div className={`modal-icon ${danger ? '' : 'add'}`}><Icon size={20} /></div>
         <h3>{title}</h3>
         <p className="muted">{children}</p>
         <label className="field">
@@ -50,7 +49,7 @@ function RefundRequests({ rows, canDecide, onDecide }) {
   const [busy, setBusy] = useState(null);
   const decide = async (r, approve) => { setBusy(r.request_id); await onDecide(r, approve); setBusy(null); };
   return (
-    <Card title="Refund requests" icon={Undo2} right={<span className="muted small">{rows.filter((r) => r.status === 'pending').length} waiting</span>}>
+    <Card title="Refund requests" right={<span className="muted small">{rows.filter((r) => r.status === 'pending').length} waiting</span>}>
       {!rows.length ? <div className="empty">{canDecide ? 'No refund requests.' : 'No refund requests. Press Refund next to an order to ask for one.'}</div> : (
         <ul className="dlog refunds">
           {rows.map((r) => (
@@ -154,7 +153,7 @@ export default function Orders({ user, branch, demo, onRefundChange }) {
 
   return (
     <main className="grid">
-      <Card title={`Orders · ${branch || 'all branches'}`} icon={Receipt} className="span8"
+      <Card title={`Orders · ${branch || 'all branches'}`} className="span8"
         right={(
           <div className="filters">
             <div className="input slim"><Search size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Order number" /></div>
@@ -201,7 +200,7 @@ export default function Orders({ user, branch, demo, onRefundChange }) {
 
       <div className="span4 side">
         <RefundRequests rows={refunds} canDecide={canDecide} onDecide={decideRefund} />
-        {canDelete && <Card title="Deletion log" icon={History} right={<span className="muted small">{deleted.length} total</span>}>
+        {canDelete && <Card title="Deletion log" right={<span className="muted small">{deleted.length} total</span>}>
           {!deleted.length ? <div className="empty">No orders have been deleted.</div> : (
             <ul className="dlog">
               {deleted.map((d) => (

@@ -114,7 +114,7 @@ The Live Ops Board needs a login. All demo accounts use the password in `DEMO_US
 |---|---|---|
 | Super admin | `super.admin` | Everything in every branch: live board, read-only query console, delete orders, all reports, take orders in any branch (cash or QR), and the **Branches** tab to add a branch and add or replace its manager |
 | Branch manager (one per branch) | `manager.<branch>` e.g. `manager.rvf` | Own branch only, full history: take orders, live board, read-only query console, view and delete orders (a reason is required), approve or reject refund requests, add and switch off sellers, branch report |
-| Seller | `seller.<branch>` | Own branch only, last 7 days: take orders, and view the live board, trends and orders. Can ask for a refund, but cannot delete or change an order. No query console, no reports |
+| Seller | `seller.<branch>` | Take orders, see their own sales today and the branch's best-selling drinks this month (cups, not money), and look up the branch's orders of the last 7 days. Can ask for a refund, but cannot delete or change an order. No live board, trends, query console or reports |
 
 Branch codes: `bkk1 rvf ttp srp btb kpt`.
 
@@ -144,7 +144,7 @@ A quick view on the phone, with the same rules as the website (`telegram_bot/`).
 
 | Role | In Telegram |
 |---|---|
-| Seller | today's sales and orders of their branch, request a refund |
+| Seller | their own sales today, the branch's latest orders, request a refund |
 | Branch manager | the same view, HIGH alerts, refund requests with **Approve** and **Reject** buttons |
 | Super admin | the same for every branch |
 

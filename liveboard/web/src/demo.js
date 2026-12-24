@@ -202,7 +202,7 @@ function chainTrends() {
 const PERMS = {
   super_admin: ['all_branches', 'decide_refund', 'delete_orders', 'manage_branches', 'manage_staff', 'run_query', 'take_orders', 'view_board', 'view_orders', 'view_reports'],
   branch_manager: ['decide_refund', 'delete_orders', 'manage_staff', 'run_query', 'take_orders', 'view_board', 'view_orders', 'view_reports'],
-  seller: ['request_refund', 'take_orders', 'view_board', 'view_orders'],
+  seller: ['request_refund', 'take_orders', 'view_orders'],
 };
 const LABEL = { super_admin: 'Super admin', branch_manager: 'Branch manager', seller: 'Seller' };
 const ALL = BRANCHES.map((b, i) => ({ id: i + 1, code: b.code, name: b.name, city: b.city }));
@@ -330,6 +330,9 @@ export function demoPlaceOrder({ branch, items, payment, loyalty_card: card }, u
   demoOrderList = [order, ...demoOrderList];
   return order;
 }
+
+export const demoBestSellers = (branch) => [['Iced Latte', 1840], ['Khmer Iced Coffee', 1715], ['Matcha Latte', 1290], ['Cappuccino', 1105], ['Mocha', 860]]
+  .map(([name, qty]) => ({ name, qty: branch ? Math.round(qty / 6) : qty }));
 
 export function demoMySales(user) {
   if (!demoOrderList) demoOrderList = makeOrders();

@@ -4,8 +4,9 @@
                     them, and adds branches and their managers
     branch_manager  one per branch; sees and manages only their own branch: takes orders,
                     decides refund requests, adds and switches off its sellers
-    seller          front-of-house staff; takes orders and asks for refunds; otherwise view only,
-                    own branch, last 7 days
+    seller          front-of-house staff; takes orders and asks for refunds; sees their own sales
+                    today, their branch's best-selling drinks and its orders of the last 7 days, but
+                    not the branch's revenue, trends or alerts
 """
 
 ROLES = {
@@ -15,7 +16,7 @@ ROLES = {
 }
 
 PERMISSIONS = {
-    "view_board": {"super_admin", "branch_manager", "seller"},
+    "view_board": {"super_admin", "branch_manager"},
     "run_query": {"super_admin", "branch_manager"},
     "delete_orders": {"super_admin", "branch_manager"},
     "view_reports": {"super_admin", "branch_manager"},

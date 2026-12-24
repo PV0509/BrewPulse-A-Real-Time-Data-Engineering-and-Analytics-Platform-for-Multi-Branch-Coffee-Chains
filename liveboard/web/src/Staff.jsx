@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, UserPlus, Users } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { api } from './api';
 import { Card, Tag, branchColor } from './components';
 import { AccountFields, Dialog, Field } from './Form';
@@ -13,7 +13,7 @@ function SellerDialog({ user, branch, onClose, onSave }) {
   const [f, setF] = useState({ branch: branch || '', full_name: '', username: '', password: '' });
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   return (
-    <Dialog title="Add a seller" icon={UserPlus} submitLabel="Add seller" onClose={onClose} onSubmit={() => onSave(f)}
+    <Dialog title="Add a seller" submitLabel="Add seller" onClose={onClose} onSubmit={() => onSave(f)}
       intro="They can sign in straight away. Sellers take orders and ask for refunds, and only see their branch's last 7 days.">
       {user.permissions.includes('all_branches') && (
         <Field label="Branch">
@@ -61,7 +61,7 @@ export default function Staff({ user, branch, demo }) {
 
   return (
     <main className="grid">
-      <Card title={`Sellers · ${branch || 'all branches'}`} icon={Users} className="span12"
+      <Card title={`Sellers · ${branch || 'all branches'}`} className="span12"
         right={<button className="btn primary" onClick={() => { setMessage(''); setAdding(true); }}><Plus size={15} /> Add seller</button>}>
         {message && <div className="form-info">{message}</div>}
         {error && <div className="form-error">{error}</div>}

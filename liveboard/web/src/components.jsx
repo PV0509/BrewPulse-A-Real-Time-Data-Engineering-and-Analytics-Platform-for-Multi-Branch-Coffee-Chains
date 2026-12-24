@@ -4,26 +4,26 @@ import {
   Tooltip, XAxis, YAxis, ReferenceLine,
 } from 'recharts';
 import {
-  AlertTriangle, ArrowRightLeft, BadgePercent, Banknote, BellRing, CreditCard, Database, Flame, PackageX, Plane, QrCode,
-  Radio, Server, ShieldAlert, TrendingDown, Workflow, Zap,
+  AlertTriangle, ArrowRightLeft, BadgePercent, Banknote, BellRing, CreditCard, Database, Flame, PackageX, Plane,
+  QrCode, Radio, Server, ShieldAlert, TrendingDown, Workflow, Zap,
 } from 'lucide-react';
 import { compact, int, usd } from './api';
 
 export const BRANCH_COLORS = {
-  BKK1: '#f2a541', RVF: '#4fb3a9', TTP: '#e06c75', SRP: '#6ca6e0', BTB: '#b48ee0', KPT: '#a3c45b',
+  BKK1: '#b8620a', RVF: '#0f7f76', TTP: '#bf3b4a', SRP: '#2f6fb3', BTB: '#7a4fb5', KPT: '#5c7d18',
 };
 // Branches added later get a steady colour picked from their code.
-const EXTRA_COLORS = ['#e08bb5', '#7fd0c7', '#d9b45b', '#8f9be8', '#c98c6b', '#8fce8a'];
+const EXTRA_COLORS = ['#a8477a', '#2a7f8f', '#8a6a0c', '#5461c2', '#94552f', '#3a7d45'];
 export const branchColor = (code) => BRANCH_COLORS[code] || EXTRA_COLORS[[...String(code)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) % EXTRA_COLORS.length];
 
 /* ------------------------------------------------------------------ primitives */
 
-export function Card({ title, icon: Icon, right, className = '', children }) {
+export function Card({ title, right, className = '', children }) {
   return (
     <section className={`card ${className}`}>
       {(title || right) && (
         <header className="card-head">
-          <h2>{Icon && <Icon size={15} strokeWidth={2.2} />}{title}</h2>
+          <h2>{title}</h2>
           {right}
         </header>
       )}
@@ -60,32 +60,21 @@ function Sparkline({ points, dataKey, color }) {
     <div className="spark">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={points} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
-          <defs>
-            <linearGradient id={`sp-${dataKey}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.45} />
-              <stop offset="100%" stopColor={color} stopOpacity={0} />
-            </linearGradient>
-          </defs>
           <YAxis hide domain={['dataMin', 'dataMax']} />
-          <Area type="monotone" dataKey={dataKey} stroke={color} strokeWidth={1.6} fill={`url(#sp-${dataKey})`} isAnimationActive={false} />
+          <Area type="monotone" dataKey={dataKey} stroke={color} strokeWidth={1.6} fill="none" isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-export function Kpi({ label, value, format, sub, icon: Icon, color = 'var(--accent)', history, dataKey }) {
+export function Kpi({ label, value, format, sub, history, dataKey }) {
   return (
     <div className="kpi card">
-      <div className="kpi-top">
-        <span className="kpi-label">{label}</span>
-        <span className="kpi-icon" style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}>
-          <Icon size={16} strokeWidth={2.2} />
-        </span>
-      </div>
+      <div className="kpi-label">{label}</div>
       <div className="kpi-value"><Ticker value={value} format={format} /></div>
       <div className="kpi-sub">{sub}</div>
-      {dataKey && <Sparkline points={history} dataKey={dataKey} color={color} />}
+      {dataKey && <Sparkline points={history} dataKey={dataKey} color="var(--accent)" />}
     </div>
   );
 }
@@ -126,24 +115,14 @@ export function OrdersPerMinute({ points }) {
     <div className="chart-lg">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: -18 }}>
-          <defs>
-            <linearGradient id="opm" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.55} />
-              <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.02} />
-            </linearGradient>
-            <linearGradient id="rpm" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4fb3a9" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="#4fb3a9" stopOpacity={0} />
-            </linearGradient>
-          </defs>
           <CartesianGrid vertical={false} stroke="var(--grid)" />
           <XAxis dataKey="label" tickFormatter={hhmm} minTickGap={36} {...axis} />
           <YAxis yAxisId="o" {...axis} allowDecimals={false} />
           <YAxis yAxisId="r" orientation="right" hide />
           <Tooltip content={<ChartTip labelFmt={hhmm} fmt={(v, k) => (k === 'revenue' ? usd(v) : int(v))} />} cursor={{ stroke: 'var(--line-strong)' }} />
           <ReferenceLine yAxisId="o" y={avg} stroke="var(--muted)" strokeDasharray="4 4" strokeOpacity={0.6} />
-          <Area yAxisId="r" type="monotone" dataKey="revenue" name="Revenue" stroke="#4fb3a9" strokeWidth={1.5} fill="url(#rpm)" isAnimationActive={false} />
-          <Area yAxisId="o" type="monotone" dataKey="orders" name="Orders" stroke="var(--accent)" strokeWidth={2.4} fill="url(#opm)" isAnimationActive={false}
+          <Area yAxisId="r" type="monotone" dataKey="revenue" name="Revenue" stroke="#2f6fb3" strokeWidth={1.5} fill="none" isAnimationActive={false} />
+          <Area yAxisId="o" type="monotone" dataKey="orders" name="Orders" stroke="var(--accent)" strokeWidth={2.4} fill="var(--accent)" fillOpacity={0.08} isAnimationActive={false}
             activeDot={{ r: 4, strokeWidth: 0 }} />
         </AreaChart>
       </ResponsiveContainer>
@@ -170,9 +149,9 @@ export function TopProducts({ rows }) {
 }
 
 const PAYMENT_KINDS = [
-  { method: 'cash', label: 'Cash', icon: Banknote, color: '#a3c45b' },
-  { method: 'qr', label: 'QR', icon: QrCode, color: '#6ca6e0' },
-  { method: 'other', label: 'Card and delivery app', icon: CreditCard, color: '#b48ee0' },
+  { method: 'cash', label: 'Cash', icon: Banknote, color: '#12563f' },
+  { method: 'qr', label: 'QR', icon: QrCode, color: '#2f6fb3' },
+  { method: 'other', label: 'Card and delivery app', icon: CreditCard, color: '#7a4fb5' },
 ];
 
 /** How customers paid today, and whether they were loyalty members or walk-ins. */
@@ -426,7 +405,7 @@ export function BranchTotals({ trends, selected, onSelect }) {
           <XAxis type="number" hide />
           <YAxis type="category" dataKey="code" width={46} {...axis} />
           <Tooltip content={<ChartTip fmt={(v) => usd(v, 0)} />} cursor={{ fill: 'var(--hover)' }} />
-          <Bar dataKey="revenue" name="Revenue" radius={[0, 6, 6, 0]} barSize={18} onClick={(d) => onSelect(selected === d.code ? null : d.code)} cursor="pointer">
+          <Bar dataKey="revenue" name="Revenue" radius={0} barSize={18} onClick={(d) => onSelect(selected === d.code ? null : d.code)} cursor="pointer">
             {data.map((d) => <Cell key={d.code} fill={branchColor(d.code)} fillOpacity={!selected || selected === d.code ? 1 : 0.25} />)}
           </Bar>
         </BarChart>

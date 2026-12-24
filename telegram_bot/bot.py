@@ -66,7 +66,15 @@ def query(sql):
 
 
 def show_sales(chat_id, user):
-    """From the warehouse, like the live board, so both show the same numbers."""
+    """From the warehouse, like the live board, so both show the same numbers. Sellers get their own sales."""
+    if not user.can("view_board"):
+        mine = orders.my_sales(user)
+        lines = ["📊 <b>My sales today</b>", "", f"Cash: <b>${mine['cash']:,.2f}</b>", f"QR: ${mine['qr']:,.2f}"]
+        if mine["other"]:
+            lines.append(f"Card and delivery: ${mine['other']:,.2f}")
+        lines += [f"Total: <b>${mine['total']:,.2f}</b> · {mine['orders']} orders", ""]
+        send(chat_id, "\n".join(lines + [f"{esc(i['name'])} × {i['qty']}" for i in mine["items"]]))
+        return
     branch = scope_branch(user, None)
     only = f"AND branch_id = {int(branch['id'])}" if branch else ""
     today = f"""FROM (SELECT * FROM rt_orders FINAL WHERE _deleted = 0)
@@ -190,7 +198,7 @@ def allowed(user, permission):
         raise HTTPException(403, "Your role cannot do this")
 
 
-SCREENS = {SALES: ("view_board", show_sales), ORDERS: ("view_orders", show_orders), ASK: ("request_refund", choose_refund),
+SCREENS = {SALES: ("take_orders", show_sales), ORDERS: ("view_orders", show_orders), ASK: ("request_refund", choose_refund),
            REFUNDS: ("decide_refund", show_refunds), ALERTS: ("decide_refund", show_alerts)}
 
 

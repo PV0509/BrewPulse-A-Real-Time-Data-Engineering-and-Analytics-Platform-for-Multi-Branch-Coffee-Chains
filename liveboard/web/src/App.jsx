@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Activity, AlertOctagon, BarChart3, Boxes, CalendarClock, Coffee, DollarSign, ExternalLink, FileText,
-  Gauge, Receipt, ShoppingBag, Siren, Store, Terminal, Timer, Undo2, Users, Wallet,
-} from 'lucide-react';
+import { Coffee, ExternalLink, Store } from 'lucide-react';
 import { api, int, usd, useLiveSnapshot, useSession, useTrends } from './api';
 import {
   AlertFeed, BranchLeaderboard, BranchTotals, Card, Heatmap, InventoryWatch, Kpi, OrdersPerMinute,
@@ -36,14 +33,14 @@ const STATUS = {
 };
 
 const TABS = [
-  { id: 'live', label: 'Live floor', icon: Activity, perm: 'view_board' },
-  { id: 'pos', label: 'New order', icon: ShoppingBag, perm: 'take_orders' },
-  { id: 'trends', label: 'Trends', icon: BarChart3, perm: 'view_board' },
-  { id: 'query', label: 'Query', icon: Terminal, perm: 'run_query' },
-  { id: 'orders', label: 'Orders', icon: Receipt, perm: 'view_orders' },
-  { id: 'reports', label: 'Reports', icon: FileText, perm: 'view_reports' },
-  { id: 'staff', label: 'Staff', icon: Users, perm: 'manage_staff' },
-  { id: 'branches', label: 'Branches', icon: Store, perm: 'manage_branches' },
+  { id: 'live', label: 'Live floor', perm: 'view_board' },
+  { id: 'pos', label: 'New order', perm: 'take_orders' },
+  { id: 'trends', label: 'Trends', perm: 'view_board' },
+  { id: 'query', label: 'Query', perm: 'run_query' },
+  { id: 'orders', label: 'Orders', perm: 'view_orders' },
+  { id: 'reports', label: 'Reports', perm: 'view_reports' },
+  { id: 'staff', label: 'Staff', perm: 'manage_staff' },
+  { id: 'branches', label: 'Branches', perm: 'manage_branches' },
 ];
 
 export default function App() {
@@ -60,7 +57,7 @@ function Board({ session }) {
   const perms = new Set(user.permissions);
   const tabs = TABS.filter((t) => perms.has(t.perm));
   const asked = new URLSearchParams(window.location.search).get('tab');
-  const [tab, setTab] = useState(tabs.some((t) => t.id === asked) ? asked : 'live');
+  const [tab, setTab] = useState(tabs.some((t) => t.id === asked) ? asked : tabs[0].id);
   const openTab = (id) => { // kept in the address, so a refresh stays on the same tab
     const url = new URL(window.location.href);
     url.searchParams.set('tab', id);
@@ -90,13 +87,13 @@ function Board({ session }) {
         <div className="brand">
           <div className="logo"><Coffee size={20} strokeWidth={2.4} /></div>
           <div>
-            <h1>Brew<span>Pulse</span></h1>
+            <h1>BrewPulse</h1>
             <div className="muted small">{scope ? `${scope} · ${seesAll ? (user.branches.find((b) => b.code === scope)?.name || '') : user.branch_name}` : `All ${user.branches.length} branches`}</div>
           </div>
         </div>
         <nav className="tabs">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => openTab(id)}><Icon size={15} /> {label}{id === 'orders' && waiting > 0 && <span className="badge" title="Refund requests waiting">{waiting}</span>}</button>
+          {tabs.map(({ id, label }) => (
+            <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => openTab(id)}>{label}{id === 'orders' && waiting > 0 && <span className="badge" title="Refund requests waiting">{waiting}</span>}</button>
           ))}
         </nav>
         <div className="top-right">
@@ -157,48 +154,48 @@ function LiveFloor({ branch, demo, showPipeline }) {
   return (
     <main className="grid">
       <div className="kpis">
-        <Kpi label="Revenue today" value={t.revenue} format={(v) => usd(v)} icon={DollarSign} color="#f2a541"
+        <Kpi label="Revenue today" value={t.revenue} format={(v) => usd(v)}
           sub={<>{usd(t.revenue_15m)} in the last 15 min</>} history={history} dataKey="revenue" />
-        <Kpi label="Orders today" value={t.orders} icon={Receipt} color="#4fb3a9"
+        <Kpi label="Orders today" value={t.orders}
           sub={<>{int(t.orders_last_min)} in the last minute</>} history={history} dataKey="orders" />
-        <Kpi label="Avg ticket" value={t.avg_ticket} format={(v) => usd(v)} icon={Gauge} color="#6ca6e0"
+        <Kpi label="Avg ticket" value={t.avg_ticket} format={(v) => usd(v)}
           sub="completed orders" history={history} dataKey="avg_ticket" />
-        <Kpi label="Refunds · voids" value={(t.refunds ?? 0) + (t.voids ?? 0)} icon={Undo2} color="#b48ee0"
+        <Kpi label="Refunds · voids" value={(t.refunds ?? 0) + (t.voids ?? 0)}
           sub={<>{int(t.refunds)} refunds · {int(t.voids)} voids</>} />
-        <Kpi label="Alerts · last hour" value={(ac.high || 0) + (ac.medium || 0) + (ac.low || 0)} icon={Siren} color="#e06c75"
+        <Kpi label="Alerts · last hour" value={(ac.high || 0) + (ac.medium || 0) + (ac.low || 0)}
           sub={<><Tag kind="high">{ac.high || 0} high</Tag> <Tag kind="medium">{ac.medium || 0} med</Tag></>} history={history} dataKey="alerts" />
         <Kpi label="CDC latency" value={p.avg_latency_ms == null ? null : p.avg_latency_ms / 1000} format={(v) => `${v.toFixed(2)} s`}
-          icon={Timer} color="#a3c45b" sub="Postgres commit → ClickHouse" history={history} dataKey="latency" />
+          sub="Postgres commit → ClickHouse" history={history} dataKey="latency" />
       </div>
 
-      <Card title="Orders per minute" icon={Activity} className="span8"
-        right={<span className="legend"><LiveStatus status={status} /><i style={{ background: 'var(--accent)' }} />orders <i style={{ background: '#4fb3a9' }} />revenue <i className="dash" />30-min avg</span>}>
+      <Card title="Orders per minute" className="span8"
+        right={<span className="legend"><LiveStatus status={status} /><i style={{ background: 'var(--accent)' }} />orders <i style={{ background: '#2f6fb3' }} />revenue <i className="dash" />30-min avg</span>}>
         <OrdersPerMinute points={data.per_minute} />
       </Card>
-      <Card title="Top sellers · last hour" icon={Coffee} className="span4">
+      <Card title="Top sellers · last hour" className="span4">
         <TopProducts rows={data.top_products} />
       </Card>
 
-      <Card title="How customers paid · today" icon={Wallet} className="span12">
+      <Card title="How customers paid · today" className="span12">
         <PaymentMix rows={data.payments} />
       </Card>
 
       {/* One branch: a one-row leaderboard says nothing, so alerts and stock share the row instead. */}
       {!branch && (
-        <Card title="Branch leaderboard · today" icon={Store} className="span7">
+        <Card title="Branch leaderboard · today" className="span7">
           <BranchLeaderboard rows={data.branches} />
         </Card>
       )}
-      <Card title="Anomaly feed" icon={AlertOctagon} className={branch ? 'span6' : 'span5'}
+      <Card title="Anomaly feed" className={branch ? 'span6' : 'span5'}
         right={<span className="muted small">{data.alerts?.length || 0} latest</span>}>
         <AlertFeed alerts={data.alerts} />
       </Card>
 
-      <Card title="Inventory watch · stock-out risk" icon={Boxes} className={branch || showPipeline ? 'span6' : 'span12'}>
+      <Card title="Inventory watch · stock-out risk" className={branch || showPipeline ? 'span6' : 'span12'}>
         <InventoryWatch rows={data.stock} />
       </Card>
       {showPipeline && (
-        <Card title="Data pipeline health" icon={Gauge} className={branch ? 'span12' : 'span6'}>
+        <Card title="Data pipeline health" className={branch ? 'span12' : 'span6'}>
           <PipelineFlow pipeline={p} recon={data.recon} batch={data.batch} />
         </Card>
       )}
@@ -212,7 +209,7 @@ function Trends({ days, branch: scope, branches, demo }) {
   const codes = scope ? [scope] : branches.map((b) => b.code);
   return (
     <main className="grid">
-      <Card title={days ? `Daily revenue · last ${days} days` : 'Daily revenue · last 30 days + 7-day forecast'} icon={CalendarClock} className="span8"
+      <Card title={days ? `Daily revenue · last ${days} days` : 'Daily revenue · last 30 days + 7-day forecast'} className="span8"
         right={(
           <div className="chips">
             {!scope && <button className={!branch ? 'chip on' : 'chip'} onClick={() => setBranch(null)}>All</button>}
@@ -225,10 +222,10 @@ function Trends({ days, branch: scope, branches, demo }) {
         <RevenueTrend trends={trends} selected={scope || branch} />
         {!days && <p className="note">Forecast = average of the same weekday over the last 4 weeks (seasonal-naive baseline, <code>v_forecast_7d</code>).</p>}
       </Card>
-      <Card title={`${days || 30}-day revenue by branch`} icon={Store} className="span4" right={!scope && <span className="muted small">click to focus</span>}>
+      <Card title={`${days || 30}-day revenue by branch`} className="span4" right={!scope && <span className="muted small">click to focus</span>}>
         <BranchTotals trends={trends} selected={scope || branch} onSelect={(c) => !scope && setBranch(c)} />
       </Card>
-      <Card title={`When ${scope || 'the chain'} is busiest · revenue by weekday × hour (last ${days ? `${days} days` : '4 weeks'})`} icon={BarChart3} className="span12">
+      <Card title={`When ${scope || 'the chain'} is busiest · revenue by weekday × hour (last ${days ? `${days} days` : '4 weeks'})`} className="span12">
         <Heatmap trends={trends} />
       </Card>
     </main>

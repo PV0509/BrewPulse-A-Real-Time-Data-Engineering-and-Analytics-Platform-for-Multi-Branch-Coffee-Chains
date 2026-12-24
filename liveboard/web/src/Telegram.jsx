@@ -48,7 +48,6 @@ export default function TelegramDialog({ demo, onClose }) {
     <div className="modal-back">
       <div className="modal card" role="dialog" aria-label="Telegram">
         <button type="button" className="icon-btn close" onClick={onClose} aria-label="Close"><X size={16} /></button>
-        <div className="modal-icon add"><Send size={20} /></div>
         <h3>{state?.linked ? 'Telegram is connected' : 'Connect Telegram'}</h3>
         {body}
         {error && <div className="form-error">{error}</div>}

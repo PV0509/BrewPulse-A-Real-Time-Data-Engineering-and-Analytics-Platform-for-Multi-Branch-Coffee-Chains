@@ -339,6 +339,11 @@ def api_my_sales(user: User = Depends(require("take_orders"))):
     return orders.my_sales(user)
 
 
+@app.get("/api/best-sellers")
+def api_best_sellers(branch: str | None = None, user: User = Depends(require("take_orders"))):
+    return orders.best_sellers(scope_branch(user, branch))
+
+
 # ---------------------------------------------------------------- branches (super admin)
 @app.get("/api/branches")
 def api_branches(_user: User = Depends(require("manage_branches"))):

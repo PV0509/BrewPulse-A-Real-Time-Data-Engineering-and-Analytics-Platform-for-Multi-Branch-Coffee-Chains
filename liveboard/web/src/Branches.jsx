@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Store, UserPlus } from 'lucide-react';
+import { Plus, UserPlus } from 'lucide-react';
 import { api } from './api';
 import { Card, Tag, branchColor } from './components';
 import { AccountFields, Dialog, Field, Text } from './Form';
@@ -24,7 +24,7 @@ function BranchDialog({ onClose, onSave }) {
     return { ...x, city, ...(at ? { latitude: at[0], longitude: at[1] } : {}) };
   });
   return (
-    <Dialog title="Add a branch" icon={Store} submitLabel="Add branch" onClose={onClose} onSubmit={() => onSave(f)}
+    <Dialog title="Add a branch" submitLabel="Add branch" onClose={onClose} onSubmit={() => onSave(f)}
       intro="It opens with a full set of opening stock. Next you add its manager.">
       <div className="form-grid">
         <Field label="Branch code"><Text autoFocus required value={f.code} onChange={(v) => set('code')(v.toUpperCase())} placeholder="e.g. SHV" pattern="[A-Z0-9]{2,8}" title="2 to 8 letters or digits" maxLength={8} /></Field>
@@ -47,7 +47,7 @@ function ManagerDialog({ branch, onClose, onSave }) {
   const [f, setF] = useState({ full_name: '', username: old ? '' : `manager.${branch.code.toLowerCase()}`, password: '' });
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   return (
-    <Dialog title={old ? `Replace the manager of ${branch.code}` : `Add a manager for ${branch.code}`} icon={UserPlus}
+    <Dialog title={old ? `Replace the manager of ${branch.code}` : `Add a manager for ${branch.code}`}
       submitLabel={old ? 'Replace manager' : 'Add manager'} onClose={onClose} onSubmit={() => onSave({ ...f, replace: !!old })}
       intro={old ? `${old} is signed out and can no longer sign in. Their past orders and decisions stay on record.`
         : `They can sign in straight away and only see ${branch.name}.`}>
@@ -84,7 +84,7 @@ export default function Branches({ demo, onChanged }) {
 
   return (
     <main className="grid">
-      <Card title="Branches and their managers" icon={Store} className="span12"
+      <Card title="Branches and their managers" className="span12"
         right={<button className="btn primary" onClick={() => { setMessage(''); setAdding(true); }}><Plus size={15} /> Add branch</button>}>
         {message && <div className="form-info">{message}</div>}
         {error && <div className="form-error">{error}</div>}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Banknote, Check, Coffee, CreditCard, Minus, Plus, QrCode, ShoppingBag, Trash2, Wallet } from 'lucide-react';
+import { Banknote, Check, Coffee, CreditCard, Minus, Plus, QrCode, Trash2 } from 'lucide-react';
 import { api, int, usd } from './api';
 import { Card } from './components';
-import { demoMenu, demoMySales, demoPlaceOrder } from './demo';
+import { demoBestSellers, demoMenu, demoMySales, demoPlaceOrder } from './demo';
 import { photoOf } from './photos';
 
 const PAYMENTS = [
@@ -19,7 +19,7 @@ function Photo({ name, className }) {
 /** View only: orders are counted as they are placed, so nobody types in a daily total. */
 function MySales({ sales, error }) {
   return (
-    <Card title="My sales today" icon={Wallet} right={sales && <span className="muted small">{int(sales.orders)} order{sales.orders === 1 ? '' : 's'}</span>}>
+    <Card title="My sales today" right={sales && <span className="muted small">{int(sales.orders)} order{sales.orders === 1 ? '' : 's'}</span>}>
       {error && <div className="form-error">{error}</div>}
       {sales && (
         <>
@@ -27,11 +27,21 @@ function MySales({ sales, error }) {
             <div className="cash"><span>Cash</span><b>{usd(sales.cash)}</b></div>
             <div><span>QR</span><b>{usd(sales.qr)}</b></div>
             {sales.other > 0 && <div><span>Card / delivery</span><b>{usd(sales.other)}</b></div>}
-            <div><span>Total</span><b>{usd(sales.total)}</b></div>
+            <div className="total"><span>Total</span><b>{usd(sales.total)}</b></div>
           </div>
           {sales.items.length > 0 && <ul className="sold">{sales.items.map((i) => <li key={i.name}>{i.name} <b>× {int(i.qty)}</b></li>)}</ul>}
           <p className="note">{sales.orders ? 'Cash is what your orders should have put in the drawer. Refunded orders are not counted.' : 'Your orders are added up here as you place them.'}</p>
         </>
+      )}
+    </Card>
+  );
+}
+
+function BestSellers({ rows }) {
+  return (
+    <Card title="Best-selling drinks this month">
+      {!rows.length ? <div className="empty">No drinks sold yet this month.</div> : (
+        <ol className="best">{rows.map((r) => <li key={r.name}><Photo name={r.name} className="cart-photo" /><span>{r.name}</span><b>{int(r.qty)} cups</b></li>)}</ol>
       )}
     </Card>
   );
@@ -63,6 +73,16 @@ export default function Pos({ user, branch, onBranch, demo }) {
   }, [demo, sells, user]);
   useEffect(() => { loadSales(); const id = setInterval(loadSales, 30000); return () => clearInterval(id); }, [loadSales]); // a refund may be approved meanwhile
 
+  const [best, setBest] = useState(null);
+  useEffect(() => {
+    if (demo) { setBest(demoBestSellers(branch)); return undefined; }
+    let alive = true;
+    const load = () => api(`/api/best-sellers${branch ? `?branch=${branch}` : ''}`).then((r) => alive && setBest(r)).catch(() => {}); // a nicety: never in the way of an order
+    load();
+    const id = setInterval(load, 300000);
+    return () => { alive = false; clearInterval(id); };
+  }, [branch, demo]);
+
   const categories = useMemo(() => [...new Set((menu || []).map((p) => p.category))], [menu]);
   const lines = (menu || []).filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] }));
   const total = lines.reduce((a, l) => a + Math.round(l.price * 100) * l.qty, 0) / 100;
@@ -87,7 +107,7 @@ export default function Pos({ user, branch, onBranch, demo }) {
 
   return (
     <main className="grid">
-      <Card title="Tap what the customer ordered" icon={Coffee} className="span8"
+      <Card title="Tap what the customer ordered" className="span8"
         right={(
           <div className="chips">
             <button className={!category ? 'chip on' : 'chip'} onClick={() => setCategory('')}>All</button>
@@ -114,7 +134,7 @@ export default function Pos({ user, branch, onBranch, demo }) {
       </Card>
 
       <div className="span4 side pos-order">
-      <Card title={branch ? `Order · ${branch}` : 'Order'} icon={ShoppingBag}
+      <Card title={branch ? `Order · ${branch}` : 'Order'}
         right={count > 0 && <button className="btn sm danger-soft" onClick={clear}><Trash2 size={14} /> Clear</button>}>
         {user.permissions.includes('all_branches') && (
           <label className="field">
@@ -170,6 +190,7 @@ export default function Pos({ user, branch, onBranch, demo }) {
         </button>
       </Card>
       {sells && <MySales sales={sales} error={salesError} />}
+      {best && <BestSellers rows={best} />}
       </div>
     </main>
   );

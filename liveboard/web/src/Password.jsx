@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Circle, KeyRound } from 'lucide-react';
+import { Check, Circle } from 'lucide-react';
 import { api } from './api';
 import { Dialog, Field, PasswordInput } from './Form';
 
@@ -18,10 +18,10 @@ export default function PasswordDialog({ demo, onClose }) {
     setDone(true);
   };
   if (done) {
-    return <Dialog key="done" title="Password changed" icon={Check} submitLabel="Done" cancel={false} onClose={onClose} onSubmit={onClose} intro="Use the new password next time you sign in. Your other devices have been signed out, and Telegram is disconnected." />;
+    return <Dialog key="done" title="Password changed" submitLabel="Done" cancel={false} onClose={onClose} onSubmit={onClose} intro="Use the new password next time you sign in. Your other devices have been signed out, and Telegram is disconnected." />;
   }
   return (
-    <Dialog title="Change your password" icon={KeyRound} submitLabel="Change password" onClose={onClose} onSubmit={save}
+    <Dialog title="Change your password" submitLabel="Change password" onClose={onClose} onSubmit={save}
       ready={f.current !== '' && rules.every(([, ok]) => ok)}
       intro={demo ? 'Demo mode has no real accounts, so nothing can be saved here.' : 'This signs out your other devices and disconnects Telegram. You stay signed in here.'}>
       <Field label="Current password"><PasswordInput autoFocus required value={f.current} onChange={set('current')} autoComplete="current-password" /></Field>

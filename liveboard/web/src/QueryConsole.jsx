@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Play, ShieldCheck, Terminal } from 'lucide-react';
+import { Download, Play, ShieldCheck } from 'lucide-react';
 import { api } from './api';
 import { Card } from './components';
 import { demoQuery } from './demo';
@@ -76,7 +76,7 @@ export default function QueryConsole({ user, demo }) {
 
   return (
     <main className="grid">
-      <Card title="Query the warehouse" icon={Terminal} className="span12"
+      <Card title="Query the warehouse" className="span12"
         right={(
           <span className={`scope-note ${scoped ? 'scoped' : ''}`}>
             <ShieldCheck size={14} />
