@@ -1,27 +1,35 @@
 import { useState } from 'react';
-import { KeyRound } from 'lucide-react';
+import { Check, Circle, KeyRound } from 'lucide-react';
 import { api } from './api';
-import { Dialog, Field, Text } from './Form';
+import { Dialog, Field, PasswordInput } from './Form';
 
 export default function PasswordDialog({ demo, onClose }) {
   const [f, setF] = useState({ current: '', next: '', again: '' });
   const [done, setDone] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+  const rules = [
+    ['At least 8 characters', f.next.length >= 8],
+    ['Different from your current password', f.next !== '' && f.next !== f.current],
+    ['Both new passwords match', f.next !== '' && f.next === f.again],
+  ];
   const save = async () => {
-    if (done) { onClose(); return; }
-    if (f.next !== f.again) throw new Error('The two new passwords are not the same');
     if (demo) throw new Error('Demo mode has no passwords to change');
     await api('/api/me/password', { method: 'POST', body: { current: f.current, new: f.next } });
     setDone(true);
   };
   if (done) {
-    return <Dialog key="done" title="Password changed" icon={KeyRound} submitLabel="Done" onClose={onClose} onSubmit={save} intro="Any other device signed in to this account has been signed out." />;
+    return <Dialog key="done" title="Password changed" icon={Check} submitLabel="Done" cancel={false} onClose={onClose} onSubmit={onClose} intro="Use the new password next time you sign in. Your other devices have been signed out, and Telegram is disconnected." />;
   }
   return (
-    <Dialog title="Change your password" icon={KeyRound} submitLabel="Change password" onClose={onClose} onSubmit={save}>
-      <Field label="Current password"><Text autoFocus required type="password" value={f.current} onChange={set('current')} autoComplete="current-password" /></Field>
-      <Field label="New password (at least 8 characters)"><Text required type="password" minLength={8} value={f.next} onChange={set('next')} autoComplete="new-password" /></Field>
-      <Field label="New password again"><Text required type="password" minLength={8} value={f.again} onChange={set('again')} autoComplete="new-password" /></Field>
+    <Dialog title="Change your password" icon={KeyRound} submitLabel="Change password" onClose={onClose} onSubmit={save}
+      ready={f.current !== '' && rules.every(([, ok]) => ok)}
+      intro={demo ? 'Demo mode has no real accounts, so nothing can be saved here.' : 'This signs out your other devices and disconnects Telegram. You stay signed in here.'}>
+      <Field label="Current password"><PasswordInput autoFocus required value={f.current} onChange={set('current')} autoComplete="current-password" /></Field>
+      <Field label="New password"><PasswordInput required minLength={8} value={f.next} onChange={set('next')} autoComplete="new-password" /></Field>
+      <Field label="New password again"><PasswordInput required minLength={8} value={f.again} onChange={set('again')} autoComplete="new-password" /></Field>
+      <ul className="rules">
+        {rules.map(([text, ok]) => <li key={text} className={ok ? 'met' : ''}>{ok ? <Check size={14} aria-label="Done:" /> : <Circle size={14} aria-label="Still needed:" />} {text}</li>)}
+      </ul>
     </Dialog>
   );
 }

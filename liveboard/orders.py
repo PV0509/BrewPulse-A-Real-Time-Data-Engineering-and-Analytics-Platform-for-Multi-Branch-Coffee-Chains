@@ -93,6 +93,31 @@ def place(user: User, payment: str, items, loyalty_card: str = "", branch_id=Non
     return {"order_id": order_id, "order_number": number, "total_amount": float(total), "payment_method": method}
 
 
+MY_SALES_SQL = """
+    WITH mine AS (
+        SELECT o.order_id, o.payment_method, o.total_amount
+        FROM orders o JOIN app_users u ON u.employee_id = o.employee_id
+        WHERE u.user_id = %s AND o.status = 'completed'
+          AND o.ordered_at >= (now() AT TIME ZONE 'Asia/Phnom_Penh')::date::timestamp AT TIME ZONE 'Asia/Phnom_Penh'
+    )
+    SELECT (SELECT count(*) FROM mine),
+           (SELECT coalesce(json_object_agg(payment_method, total), '{}')
+            FROM (SELECT payment_method, sum(total_amount) AS total FROM mine GROUP BY 1) t),
+           (SELECT coalesce(json_agg(json_build_object('name', product_name, 'qty', qty) ORDER BY qty DESC, product_name), '[]')
+            FROM (SELECT p.product_name, sum(i.quantity) AS qty
+                  FROM mine JOIN order_items i USING (order_id) JOIN products p USING (product_id) GROUP BY 1) t)
+"""
+
+
+def my_sales(user: User):
+    """What this person sold today, for checking the cash drawer. Refunded and voided orders do not count."""
+    with db().cursor() as cur:
+        cur.execute(MY_SALES_SQL, (user.id,))
+        count, paid, items = cur.fetchone()
+    out = {k: round(sum(float(paid.get(m, 0)) for m in methods), 2) for k, methods in PAYMENT_GROUPS.items()}
+    return {"orders": count, "items": items, **out, "total": round(sum(out.values()), 2)}
+
+
 def refunds(branch, days=None, limit=50):
     """Refund requests, the ones waiting for a decision first."""
     with db().cursor() as cur:

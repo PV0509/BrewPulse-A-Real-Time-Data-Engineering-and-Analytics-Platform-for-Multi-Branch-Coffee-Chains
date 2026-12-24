@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity, AlertOctagon, BarChart3, Boxes, CalendarClock, Coffee, DollarSign, ExternalLink, FileText,
-  Gauge, KeyRound, LogOut, Receipt, ShoppingBag, Siren, Store, Terminal, Timer, Undo2, Users, Wallet,
+  Gauge, Receipt, ShoppingBag, Siren, Store, Terminal, Timer, Undo2, Users, Wallet,
 } from 'lucide-react';
 import { api, int, usd, useLiveSnapshot, useSession, useTrends } from './api';
 import {
   AlertFeed, BranchLeaderboard, BranchTotals, Card, Heatmap, InventoryWatch, Kpi, OrdersPerMinute,
   PaymentMix, PipelineFlow, RevenueTrend, Tag, TopProducts, branchColor,
 } from './components';
+import AccountMenu from './AccountMenu';
 import Branches from './Branches';
 import Login from './Login';
 import Orders from './Orders';
@@ -16,6 +17,7 @@ import Pos from './Pos';
 import QueryConsole from './QueryConsole';
 import Reports from './Reports';
 import Staff from './Staff';
+import TelegramDialog from './Telegram';
 import { demoRefunds } from './demo';
 
 function Clock() {
@@ -44,8 +46,6 @@ const TABS = [
   { id: 'branches', label: 'Branches', icon: Store, perm: 'manage_branches' },
 ];
 
-const initials = (name) => name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-
 export default function App() {
   const session = useSession();
   if (session.status === 'loading') {
@@ -61,10 +61,17 @@ function Board({ session }) {
   const tabs = TABS.filter((t) => perms.has(t.perm));
   const asked = new URLSearchParams(window.location.search).get('tab');
   const [tab, setTab] = useState(tabs.some((t) => t.id === asked) ? asked : 'live');
+  const openTab = (id) => { // kept in the address, so a refresh stays on the same tab
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', id);
+    window.history.replaceState(null, '', url);
+    setTab(id);
+  };
   const seesAll = perms.has('all_branches');
   const [picked, setPicked] = useState(null); // all-branch roles: null = whole chain
   const scope = seesAll ? picked : user.branch_code;
   const [changingPassword, setChangingPassword] = useState(false);
+  const [telegram, setTelegram] = useState(false);
   const [waiting, setWaiting] = useState(0); // refund requests a manager still has to decide
 
   const decides = perms.has('decide_refund');
@@ -89,26 +96,21 @@ function Board({ session }) {
         </div>
         <nav className="tabs">
           {tabs.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}><Icon size={15} /> {label}{id === 'orders' && waiting > 0 && <span className="badge" title="Refund requests waiting">{waiting}</span>}</button>
+            <button key={id} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined} onClick={() => openTab(id)}><Icon size={15} /> {label}{id === 'orders' && waiting > 0 && <span className="badge" title="Refund requests waiting">{waiting}</span>}</button>
           ))}
         </nav>
         <div className="top-right">
           {seesAll && (
-            <label className="scope-pick">
+            <label className="scope-pick" title="Branch">
               <Store size={14} />
-              <select value={picked || ''} onChange={(e) => setPicked(e.target.value || null)}>
+              <select aria-label="Branch" value={picked || ''} onChange={(e) => setPicked(e.target.value || null)}>
                 <option value="">All branches</option>
                 {user.branches.map((b) => <option key={b.code} value={b.code}>{b.code} · {b.name}</option>)}
               </select>
             </label>
           )}
           <Clock />
-          <div className="me">
-            <span className="avatar" style={{ '--c': user.branch_code ? branchColor(user.branch_code) : 'var(--accent)' }}>{initials(user.full_name)}</span>
-            <span className="me-text"><b>{user.full_name}</b><small>{user.role_label}{user.branch_code && !seesAll ? ` · ${user.branch_code}` : ''}</small></span>
-            <button className="icon-btn" onClick={() => setChangingPassword(true)} title="Change password" aria-label="Change password"><KeyRound size={15} /></button>
-            <button className="icon-btn" onClick={logout} title="Sign out" aria-label="Sign out"><LogOut size={15} /></button>
-          </div>
+          <AccountMenu user={user} onTelegram={() => setTelegram(true)} onPassword={() => setChangingPassword(true)} onLogout={logout} />
         </div>
       </header>
 
@@ -121,6 +123,7 @@ function Board({ session }) {
       {tab === 'live' && <LiveFloor branch={scope} demo={demo} showPipeline={perms.has('run_query')} />}
       {tab === 'trends' && <Trends days={user.history_days} branch={scope} branches={user.branches} demo={demo} />}
       {tab === 'pos' && <Pos user={user} branch={scope} onBranch={setPicked} demo={demo} />}
+      {telegram && <TelegramDialog demo={demo} onClose={() => setTelegram(false)} />}
       {changingPassword && <PasswordDialog demo={demo} onClose={() => setChangingPassword(false)} />}
       {tab === 'staff' && <Staff user={user} branch={scope} demo={demo} />}
       {tab === 'branches' && <Branches demo={demo} onChanged={refresh} />}

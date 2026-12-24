@@ -331,6 +331,17 @@ export function demoPlaceOrder({ branch, items, payment, loyalty_card: card }, u
   return order;
 }
 
+export function demoMySales(user) {
+  if (!demoOrderList) demoOrderList = makeOrders();
+  const day = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Phnom_Penh' });
+  const mine = demoOrderList.filter((o) => o.employee === user.full_name && o.status === 'completed' && day(o.ordered_at) === day(Date.now()));
+  const qty = {};
+  mine.forEach((o) => o.items.split(', ').forEach((line) => { const [name, n] = line.split(' ×'); qty[name] = (qty[name] || 0) + Number(n); }));
+  const paid = (group) => +mine.filter((o) => PAYMENT_GROUPS[group].includes(o.payment_method)).reduce((a, o) => a + o.total_amount, 0).toFixed(2);
+  const [cash, qr, other] = ['cash', 'qr', 'other'].map(paid);
+  return { orders: mine.length, items: Object.entries(qty).map(([name, n]) => ({ name, qty: n })).sort((a, b) => b.qty - a.qty), cash, qr, other, total: +(cash + qr + other).toFixed(2) };
+}
+
 /* ------------------------------------------------------------------ demo branches */
 
 const branchInfo = new Map(ALL.map((b) => [b.code, { seats: 45, opened_on: '2024-06-01', staff: 5 }]));

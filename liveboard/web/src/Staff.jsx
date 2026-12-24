@@ -77,7 +77,7 @@ export default function Staff({ user, branch, demo }) {
                     <td><code>{s.username}</code></td>
                     <td className="nowrap muted">{when(s.last_login_at)}</td>
                     <td><Tag kind={s.is_active ? 'ok' : 'high'}>{s.is_active ? 'on' : 'off'}</Tag></td>
-                    <td className="r"><button className="btn ghost sm" onClick={() => toggle(s)}>{s.is_active ? 'Switch off' : 'Switch on'}</button></td>
+                    <td className="r"><button className={`btn sm ${s.is_active ? 'danger-soft' : 'success'}`} onClick={() => toggle(s)}>{s.is_active ? 'Switch off' : 'Switch on'}</button></td>
                   </tr>
                 ))}
               </tbody>

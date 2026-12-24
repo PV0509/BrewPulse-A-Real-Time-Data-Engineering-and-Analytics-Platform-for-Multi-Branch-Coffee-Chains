@@ -43,21 +43,54 @@ def main():
     spec = json.loads(template.substitute(os.environ))
     name, config = spec["name"], spec["config"]
     wait_for_connect()
-    status, _ = request("PUT", f"/connectors/{name}/config", config)
-    print(f"Connector {name}: {'created' if status == 201 else 'updated'} (HTTP {status})")
-    for _ in range(30):
+    register(name, config)
+    wait_until_running(name)
+
+
+def register(name, config, timeout=120):
+    """Connect tests the database login first. Right after PostgreSQL was recreated that fails for
+    about 30 seconds, because Java still remembers the old container's address. So try again."""
+    deadline = time.time() + timeout
+    while True:
+        try:
+            status, _ = request("PUT", f"/connectors/{name}/config", config)
+            print(f"Connector {name}: {'created' if status == 201 else 'updated'} (HTTP {status})", flush=True)
+            return
+        except urllib.error.HTTPError as exc:
+            reason = exc.read().decode(errors="replace")[:500]
+            if time.time() > deadline:
+                sys.exit(f"Connector not accepted (HTTP {exc.code}): {reason}")
+            print(f"  not accepted yet (HTTP {exc.code}), trying again: {reason}", flush=True)
+        except OSError as exc:
+            if time.time() > deadline:
+                sys.exit(f"Kafka Connect not reachable: {exc}")
+        time.sleep(5)
+
+
+def wait_until_running(name, timeout=120):
+    """A task that failed stays failed, even after PostgreSQL is back, until someone restarts it."""
+    deadline = time.time() + timeout
+    state = None
+    good = 0
+    while time.time() < deadline:
         try:
             _, state = request("GET", f"/connectors/{name}/status")
             tasks = [t["state"] for t in state.get("tasks", [])]
-            print(f"  connector={state['connector']['state']} tasks={tasks}")
-            if tasks and all(t == "RUNNING" for t in tasks):
+            print(f"  connector={state['connector']['state']} tasks={tasks}", flush=True)
+            if "FAILED" in [state["connector"]["state"], *tasks]:
+                good = 0
+                request("POST", f"/connectors/{name}/restart?includeTasks=true&onlyFailed=true")
+                time.sleep(5)
+                continue
+            # Twice in a row: a task says RUNNING for a moment before it finds the database missing.
+            good = good + 1 if tasks and all(t == "RUNNING" for t in tasks) else 0
+            if good == 2:
                 return
-            if any(t == "FAILED" for t in tasks):
-                print(json.dumps(state, indent=2))
-                sys.exit(1)
-        except urllib.error.HTTPError:
-            pass
-        time.sleep(2)
+        except OSError:     # includes HTTPError: no status yet, or Connect is rebalancing
+            good = 0
+        time.sleep(3)
+    print(json.dumps(state, indent=2))
+    sys.exit("The Debezium connector is not running")
 
 
 if __name__ == "__main__":

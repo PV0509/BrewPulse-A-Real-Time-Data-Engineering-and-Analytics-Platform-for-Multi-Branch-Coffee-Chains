@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import cafe from './assets/login.webp';
 import { Building2, Coffee, Lock, LogIn, Store, User } from 'lucide-react';
+import { PasswordInput } from './Form';
 
 const QUICK = [
   { username: 'super.admin', icon: Building2, title: 'Super admin', text: 'Everything, every branch, plus add branches and managers' },
@@ -21,6 +23,10 @@ export default function Login({ onLogin, demo }) {
 
   return (
     <div className="login-wrap">
+      <div className="login-photo" style={{ backgroundImage: `url(${cafe})` }}>
+        <div><h2>Every branch, every cup, live.</h2><p>Take orders, watch sales and look after your team in one place.</p></div>
+      </div>
+      <div className="login-side">
       <div className="login card">
         <div className="login-brand">
           <div className="logo"><Coffee size={22} strokeWidth={2.4} /></div>
@@ -37,8 +43,8 @@ export default function Login({ onLogin, demo }) {
           </label>
           <label className="field">
             <span>Password</span>
-            <div className="input"><Lock size={16} /><input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••" autoComplete="current-password" /></div>
+            <PasswordInput icon={Lock} value={password} onChange={setPassword}
+              placeholder="••••••••" autoComplete="current-password" />
           </label>
           {error && <div className="form-error">{error}</div>}
           <button className="btn primary wide" disabled={busy || !username || (!demo && !password)}>
@@ -57,6 +63,7 @@ export default function Login({ onLogin, demo }) {
           </div>
         )}
         <p className="login-foot muted small">Accounts: <code>super.admin</code>, <code>manager.&lt;branch&gt;</code>, <code>seller.&lt;branch&gt;</code></p>
+      </div>
       </div>
     </div>
   );

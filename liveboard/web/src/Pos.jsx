@@ -1,14 +1,41 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Banknote, Check, Coffee, CreditCard, Minus, Plus, QrCode, ShoppingBag, Trash2 } from 'lucide-react';
-import { api, usd } from './api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Banknote, Check, Coffee, CreditCard, Minus, Plus, QrCode, ShoppingBag, Trash2, Wallet } from 'lucide-react';
+import { api, int, usd } from './api';
 import { Card } from './components';
-import { demoMenu, demoPlaceOrder } from './demo';
+import { demoMenu, demoMySales, demoPlaceOrder } from './demo';
+import { photoOf } from './photos';
 
 const PAYMENTS = [
   { id: 'cash', label: 'Cash', icon: Banknote },
   { id: 'aba_qr', label: 'QR', icon: QrCode },
 ];
 const MAX_QTY = 50;
+
+function Photo({ name, className }) {
+  const src = photoOf(name);
+  return <span className={`photo ${className}`}>{src ? <img src={src} alt="" /> : <Coffee size={22} />}</span>;
+}
+
+/** View only: orders are counted as they are placed, so nobody types in a daily total. */
+function MySales({ sales, error }) {
+  return (
+    <Card title="My sales today" icon={Wallet} right={sales && <span className="muted small">{int(sales.orders)} order{sales.orders === 1 ? '' : 's'}</span>}>
+      {error && <div className="form-error">{error}</div>}
+      {sales && (
+        <>
+          <div className="mysales">
+            <div className="cash"><span>Cash</span><b>{usd(sales.cash)}</b></div>
+            <div><span>QR</span><b>{usd(sales.qr)}</b></div>
+            {sales.other > 0 && <div><span>Card / delivery</span><b>{usd(sales.other)}</b></div>}
+            <div><span>Total</span><b>{usd(sales.total)}</b></div>
+          </div>
+          {sales.items.length > 0 && <ul className="sold">{sales.items.map((i) => <li key={i.name}>{i.name} <b>× {int(i.qty)}</b></li>)}</ul>}
+          <p className="note">{sales.orders ? 'Cash is what your orders should have put in the drawer. Refunded orders are not counted.' : 'Your orders are added up here as you place them.'}</p>
+        </>
+      )}
+    </Card>
+  );
+}
 
 /** The counter screen: tap drinks, choose cash or QR, place the order. */
 export default function Pos({ user, branch, onBranch, demo }) {
@@ -25,6 +52,16 @@ export default function Pos({ user, branch, onBranch, demo }) {
     if (demo) { setMenu(demoMenu()); return; }
     api('/api/menu').then(setMenu).catch((e) => { setError(e.message); setMenu([]); });
   }, [demo]);
+
+  // The super admin does not work a till, so has no drawer to check.
+  const sells = !user.permissions.includes('all_branches');
+  const [sales, setSales] = useState(null);
+  const [salesError, setSalesError] = useState('');
+  const loadSales = useCallback(async () => {
+    if (!sells) return;
+    try { setSales(demo ? demoMySales(user) : await api('/api/me/sales')); setSalesError(''); } catch (e) { setSalesError(e.message); }
+  }, [demo, sells, user]);
+  useEffect(() => { loadSales(); const id = setInterval(loadSales, 30000); return () => clearInterval(id); }, [loadSales]); // a refund may be approved meanwhile
 
   const categories = useMemo(() => [...new Set((menu || []).map((p) => p.category))], [menu]);
   const lines = (menu || []).filter((p) => cart[p.id]).map((p) => ({ ...p, qty: cart[p.id] }));
@@ -44,6 +81,7 @@ export default function Pos({ user, branch, onBranch, demo }) {
       const r = demo ? demoPlaceOrder(body, user) : await api('/api/orders', { method: 'POST', body });
       clear();
       setDone(r);
+      loadSales();
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
 
@@ -63,17 +101,21 @@ export default function Pos({ user, branch, onBranch, demo }) {
             {menu.filter((p) => !category || p.category === category).map((p) => (
               <button key={p.id} className={`menu-item ${cart[p.id] ? 'on' : ''}`} onClick={() => change(p.id, 1)}>
                 {cart[p.id] > 0 && <span className="menu-qty">{cart[p.id]}</span>}
-                <b>{p.name}</b>
-                <small>{p.category} · {p.size}</small>
-                <span className="menu-price">{usd(p.price)}</span>
+                <Photo name={p.name} className="menu-photo" />
+                <span className="menu-text">
+                  <b>{p.name}</b>
+                  <small>{p.category} · {p.size}</small>
+                  <span className="menu-foot"><span className="menu-price">{usd(p.price)}</span><span className="menu-add"><Plus size={18} strokeWidth={2.6} /></span></span>
+                </span>
               </button>
             ))}
           </div>
         )}
       </Card>
 
-      <Card title={branch ? `Order · ${branch}` : 'Order'} icon={ShoppingBag} className="span4"
-        right={count > 0 && <button className="icon-btn" onClick={clear} title="Clear order" aria-label="Clear order"><Trash2 size={15} /></button>}>
+      <div className="span4 side pos-order">
+      <Card title={branch ? `Order · ${branch}` : 'Order'} icon={ShoppingBag}
+        right={count > 0 && <button className="btn sm danger-soft" onClick={clear}><Trash2 size={14} /> Clear</button>}>
         {user.permissions.includes('all_branches') && (
           <label className="field">
             <span>Branch</span>
@@ -93,6 +135,7 @@ export default function Pos({ user, branch, onBranch, demo }) {
           <ul className="cart">
             {lines.map((l) => (
               <li key={l.id}>
+                <Photo name={l.name} className="cart-photo" />
                 <span className="cart-name"><b>{l.name}</b><small>{usd(l.price)} each</small></span>
                 <span className="stepper">
                   <button className="icon-btn" onClick={() => change(l.id, -1)} aria-label={`One less ${l.name}`}><Minus size={14} /></button>
@@ -126,6 +169,8 @@ export default function Pos({ user, branch, onBranch, demo }) {
           {busy ? 'Saving…' : !branch ? 'Choose a branch' : !lines.length ? 'Add an item' : !payment ? 'Choose Cash or QR' : `Place order · ${usd(total)}`}
         </button>
       </Card>
+      {sells && <MySales sales={sales} error={salesError} />}
+      </div>
     </main>
   );
 }

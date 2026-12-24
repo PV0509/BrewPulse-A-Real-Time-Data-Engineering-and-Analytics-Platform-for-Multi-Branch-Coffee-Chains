@@ -42,7 +42,7 @@ export default function Reports({ user, demo }) {
   return (
     <main className="grid reports-page">
       <Card title="Daily reports" icon={CalendarClock} className="span4 report-list-card"
-        right={<button className="btn ghost" onClick={runNow} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> {busy ? 'Building…' : 'Build today now'}</button>}>
+        right={<button className="btn primary" onClick={runNow} disabled={busy}><RefreshCw size={14} className={busy ? 'spin' : ''} /> {busy ? 'Building…' : 'Build today now'}</button>}>
         <p className="note lead">Built automatically every evening at <b>21:00</b>. {user.permissions.includes('all_branches') ? 'You see the chain report and every branch.' : `You see ${user.branch_code}'s reports.`}</p>
         {msg && <div className="form-info">{msg}</div>}
         {!list ? <div className="skeleton" style={{ height: 260 }} /> : !list.length ? (

@@ -18,6 +18,7 @@ def setup_logging(service):
     logging.basicConfig(
         level=os.getenv("LOG_LEVEL", "INFO"),
         format=f"%(asctime)s %(levelname)s [{service}] %(message)s",
+        force=True,  # imported modules set their own name first; the program that runs has the last word
     )
     return logging.getLogger(service)
 

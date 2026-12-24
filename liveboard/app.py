@@ -9,6 +9,7 @@ pipeline itself is healthy. Updates are pushed with Server-Sent Events.
 import asyncio
 import json
 import math
+import mimetypes
 import os
 import re
 import threading
@@ -22,6 +23,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from common.config import clickhouse_client, env
 from liveboard import auth, branches, console, consumers, orders
 from liveboard.auth import COOKIE, TTL_SECONDS, User, current_user, require, scope_branch
+from telegram_bot import links as telegram
 
 app = FastAPI(title="BrewPulse Live Ops Board")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -236,6 +238,22 @@ def api_change_password(response: Response, body: dict = Body(...), user: User =
     return {"ok": True}
 
 
+@app.get("/api/me/telegram")
+def api_telegram(user: User = Depends(current_user)):
+    return telegram.status(user)
+
+
+@app.post("/api/me/telegram/code")
+def api_telegram_code(user: User = Depends(current_user)):
+    return {"code": telegram.new_code(user), "minutes": telegram.CODE_MINUTES}
+
+
+@app.post("/api/me/telegram/disconnect")
+def api_telegram_disconnect(user: User = Depends(current_user)):
+    telegram.disconnect(user.id)
+    return {"ok": True}
+
+
 def set_session(response: Response, user: User):
     response.set_cookie(COOKIE, auth.session_token(user), max_age=TTL_SECONDS, httponly=True, samesite="lax",
                         secure=env("COOKIE_SECURE", "false").lower() == "true", path="/")
@@ -314,6 +332,11 @@ def api_place_order(body: dict = Body(...), user: User = Depends(require("take_o
     branch = scope_branch(user, str(body.get("branch") or ""))
     return orders.place(user, str(body.get("payment", "")), body.get("items"), str(body.get("loyalty_card") or ""),
                         branch["id"] if branch else None)
+
+
+@app.get("/api/me/sales")
+def api_my_sales(user: User = Depends(require("take_orders"))):
+    return orders.my_sales(user)
 
 
 # ---------------------------------------------------------------- branches (super admin)
@@ -456,6 +479,7 @@ def index():
 
 if os.path.isdir(os.path.join(DIST, "assets")):
     from fastapi.staticfiles import StaticFiles
+    mimetypes.add_type("image/webp", ".webp")  # the slim Python image does not know it
 
     app.mount("/assets", StaticFiles(directory=os.path.join(DIST, "assets")), name="assets")
 

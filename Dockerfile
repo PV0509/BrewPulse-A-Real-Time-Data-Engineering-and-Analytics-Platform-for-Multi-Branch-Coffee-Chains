@@ -28,6 +28,7 @@ COPY --from=web /static/dist ./liveboard/static/dist
 COPY metabase ./metabase
 COPY cdc ./cdc
 COPY access ./access
+COPY telegram_bot ./telegram_bot
 COPY reports ./reports
 
 RUN useradd --create-home --uid 10001 brewpulse && mkdir -p /app/data/raw /app/reports_out \

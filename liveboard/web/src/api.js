@@ -132,5 +132,5 @@ export function useTrends(branch, demo, days) {
 }
 
 export const usd = (x, digits = 2) => (x == null ? '–' : '$' + Number(x).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
-export const int = (x) => (x == null ? '–' : Number(x).toLocaleString('en-US'));
+export const int = (x) => (x == null ? '–' : Number(x).toLocaleString('en-US', { maximumFractionDigits: 0 }));
 export const compact = (x) => (x == null ? '–' : Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(x));

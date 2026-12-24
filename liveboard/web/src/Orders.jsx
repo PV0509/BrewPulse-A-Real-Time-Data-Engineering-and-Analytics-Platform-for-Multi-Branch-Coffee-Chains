@@ -3,6 +3,7 @@ import { Check, History, Receipt, RefreshCw, Search, Trash2, Undo2, X } from 'lu
 import { api, usd } from './api';
 import { Card, Tag, branchColor } from './components';
 import { demoDecideRefund, demoDeleteOrder, demoDeletedOrders, demoOrders, demoRefunds, demoRequestRefund } from './demo';
+import { useEscape } from './Form';
 
 const when = (iso) => new Date(iso).toLocaleString('en-GB', {
   timeZone: 'Asia/Phnom_Penh', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
@@ -13,6 +14,7 @@ const STATUS_KIND = { completed: 'ok', refunded: 'medium', voided: 'low' };
 
 /** Asks for a reason before deleting an order or requesting a refund. */
 function ReasonDialog({ title, icon: Icon, children, placeholder, submitLabel, danger, onCancel, onConfirm }) {
+  useEscape(onCancel);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,7 +24,7 @@ function ReasonDialog({ title, icon: Icon, children, placeholder, submitLabel, d
   };
   return (
     <div className="modal-back" onClick={onCancel}>
-      <form className="modal card" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+      <form className="modal card" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <button type="button" className="icon-btn close" onClick={onCancel} aria-label="Close"><X size={16} /></button>
         <div className={`modal-icon ${danger ? '' : 'add'}`}><Icon size={20} /></div>
         <h3>{title}</h3>
@@ -49,7 +51,7 @@ function RefundRequests({ rows, canDecide, onDecide }) {
   const decide = async (r, approve) => { setBusy(r.request_id); await onDecide(r, approve); setBusy(null); };
   return (
     <Card title="Refund requests" icon={Undo2} right={<span className="muted small">{rows.filter((r) => r.status === 'pending').length} waiting</span>}>
-      {!rows.length ? <div className="empty">{canDecide ? 'No refund requests.' : 'No refund requests. Use the arrow next to an order to ask for one.'}</div> : (
+      {!rows.length ? <div className="empty">{canDecide ? 'No refund requests.' : 'No refund requests. Press Refund next to an order to ask for one.'}</div> : (
         <ul className="dlog refunds">
           {rows.map((r) => (
             <li key={r.request_id} className={r.status}>
@@ -58,8 +60,8 @@ function RefundRequests({ rows, canDecide, onDecide }) {
               <div className="muted small">{r.requested_by} · {when(r.requested_at)}</div>
               {r.status === 'pending' && canDecide ? (
                 <div className="refund-actions">
-                  <button className="btn primary sm" disabled={busy === r.request_id} onClick={() => decide(r, true)}><Check size={14} /> Approve</button>
-                  <button className="btn ghost sm" disabled={busy === r.request_id} onClick={() => decide(r, false)}><X size={14} /> Reject</button>
+                  <button className="btn success sm" disabled={busy === r.request_id} onClick={() => decide(r, true)}><Check size={14} /> Approve</button>
+                  <button className="btn danger-soft sm" disabled={busy === r.request_id} onClick={() => decide(r, false)}><X size={14} /> Reject</button>
                 </div>
               ) : <div className="small refund-state"><Tag kind={REFUND_KIND[r.status]}>{r.status}</Tag>{r.decided_by && <span className="muted"> by {r.decided_by}</span>}</div>}
             </li>
@@ -160,32 +162,31 @@ export default function Orders({ user, branch, demo, onRefundChange }) {
               <option value="">All payments</option><option value="cash">Cash</option>
               <option value="qr">QR</option><option value="other">Card / delivery app</option>
             </select>
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
               <option value="">All statuses</option><option value="completed">Completed</option>
               <option value="refunded">Refunded</option><option value="voided">Voided</option>
             </select>
-            <button className="icon-btn" onClick={load} aria-label="Refresh"><RefreshCw size={15} /></button>
+            <button className="btn" onClick={load}><RefreshCw size={15} /> Refresh</button>
           </div>
         )}>
         {error && <div className="form-error">{error}</div>}
         {!list ? <div className="skeleton" style={{ height: 300 }} /> : (
           <div className="table-wrap tall">
             <table className="data orders">
-              <thead><tr><th>Order</th><th>Time</th><th>Items</th><th>Staff</th><th>Payment</th><th>Status</th><th className="r">Total</th><th /></tr></thead>
+              <thead><tr><th>Order</th><th>Items</th><th>Staff</th><th>Payment</th><th>Status</th><th className="r">Total</th><th /></tr></thead>
               <tbody>
                 {list.map((o) => (
                   <tr key={o.order_id}>
-                    <td className="nowrap"><span className="bdot" style={{ background: branchColor(o.branch_code) }} /><code>{o.order_number}</code></td>
-                    <td className="nowrap muted">{when(o.ordered_at)}</td>
+                    <td className="nowrap"><span className="bdot" style={{ background: branchColor(o.branch_code) }} /><code>{o.order_number}</code><div className="muted small order-time">{when(o.ordered_at)}</div></td>
                     <td className="items" title={o.items}>{o.items}</td>
                     <td className="nowrap">{o.employee}</td>
                     <td className="nowrap">{PAYMENT_LABEL[o.payment_method] || o.payment_method}<div className="muted small">{o.customer_type === 'member' ? 'Loyalty member' : 'Walk-in'}</div></td>
                     <td><Tag kind={STATUS_KIND[o.status]}>{o.status}</Tag></td>
                     <td className="r nowrap"><b>{usd(o.total_amount)}</b></td>
                     <td className="r nowrap">
-                      {canDelete && <button className="icon-btn danger" title="Delete order" onClick={() => setTarget(o)}><Trash2 size={15} /></button>}
+                      {canDelete && <button className="icon-btn danger" title="Delete order" aria-label={`Delete ${o.order_number}`} onClick={() => setTarget(o)}><Trash2 size={15} /></button>}
                       {canRequest && o.status === 'completed' && (o.refund_pending ? <Tag kind="medium">waiting</Tag>
-                        : <button className="icon-btn" title="Request refund" aria-label={`Request refund for ${o.order_number}`} onClick={() => setRefundFor(o)}><Undo2 size={15} /></button>)}
+                        : <button className="btn sm" title="Request refund" aria-label={`Request refund for ${o.order_number}`} onClick={() => setRefundFor(o)}><Undo2 size={14} /> Refund</button>)}
                     </td>
                   </tr>
                 ))}

@@ -7,6 +7,8 @@
 #           ├──> anomaly  (detector) ──> alerts topic, back in Kafka
 #           └──> notifier (reads the alerts topic) ──> Telegram
 #
+#   telegram (bot): sales, orders and refunds from a phone. Off without TELEGRAM_BOT_TOKEN.
+#
 #   historical CSV exports ──> batch pipeline (clean, SCD2, reconcile) ──> ClickHouse
 #
 # Start everything:   docker compose up -d --build      (or scripts/brewpulse.ps1 up)
@@ -122,6 +124,7 @@ services:
     restart: "no"
     command: ["python", "cdc/register_connector.py"]
     depends_on:
+      postgres: {condition: service_healthy}
       connect: {condition: service_healthy}
 
   kafka-ui:
@@ -208,6 +211,14 @@ services:
     command: ["python", "-m", "stream.notifier"]
     depends_on:
       kafka: {condition: service_healthy}
+      app-init: {condition: service_completed_successfully}
+
+  telegram:
+    <<: *python
+    container_name: brewpulse-telegram
+    command: ["python", "-m", "telegram_bot.bot"]
+    depends_on:
+      app-init: {condition: service_completed_successfully}
 
   simulator:
     <<: *python

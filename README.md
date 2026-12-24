@@ -85,7 +85,7 @@ It works the other way too: with `docker compose stop stream`, anomalies are sti
 | `IMPOSSIBLE_TRAVEL` | high | Same loyalty card at two branches too far apart for the time between them (haversine distance) |
 | `STOCK_OUT` / `LOW_STOCK` | high / medium | Ingredient hits zero or drops below its reorder point |
 
-Alerts go to the `brewpulse.alerts` topic, and the warehouse loader stores them in `brewpulse_dw.alerts`. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` to send HIGH alerts to Telegram as well.
+Alerts go to the `brewpulse.alerts` topic, and the warehouse loader stores them in `brewpulse_dw.alerts`. HIGH alerts also go to Telegram, see below.
 
 ## Live Ops Board (React)
 
@@ -132,11 +132,30 @@ Sign in as `super.admin`, open **Branches** and press **Add branch**, then add i
 
 ## Refunds
 
-A seller cannot change an order. In **Orders** they press the arrow next to it and give a reason. The branch manager sees a red count on the Orders tab, then approves or rejects. Only an approval marks the order refunded, and that change goes through Debezium and Kafka like any other, so the refund alerts see it. Stock is not returned, because the drink was made.
+A seller cannot change an order. In **Orders** they press **Refund** next to it and give a reason. The branch manager sees a red count on the Orders tab, then approves or rejects. Only an approval marks the order refunded, and that change goes through Debezium and Kafka like any other, so the refund alerts see it. Stock is not returned, because the drink was made.
+
+## My sales today
+
+Sellers and managers never type in a daily total: every order placed in **New order** is counted at once. The **My sales today** box on that page shows what they sold today, split into cash and QR, so they can check the cash drawer before closing. Refunded orders are left out.
+
+## Telegram bot
+
+A quick view on the phone, with the same rules as the website (`telegram_bot/`).
+
+| Role | In Telegram |
+|---|---|
+| Seller | today's sales and orders of their branch, request a refund |
+| Branch manager | the same view, HIGH alerts, refund requests with **Approve** and **Reject** buttons |
+| Super admin | the same for every branch |
+
+1. Create a bot with @BotFather and put its token in `.env` as `TELEGRAM_BOT_TOKEN`, then run `.\scripts\brewpulse.ps1 up`.
+2. Each person signs in on the website, clicks their name at the top right, picks **Telegram** and sends the one-time code to the bot. Nobody types a password in Telegram.
+
+A Telegram chat is connected to one account at a time. Switching an account off or changing its password disconnects it. The bot asks Telegram for messages, so it needs internet but no public address. Two running copies cannot share a token.
 
 ## Staff accounts
 
-Branch managers add sellers to their own branch and switch accounts off in **Staff**. The super admin can do it for any branch and can replace a manager in **Branches**. Accounts are switched off, never deleted, so old orders and logs keep their names. Everyone changes their own password with the key button at the top right, which signs out their other devices.
+Branch managers add sellers to their own branch and switch accounts off in **Staff**. The super admin can do it for any branch and can replace a manager in **Branches**. Accounts are switched off, never deleted, so old orders and logs keep their names. Everyone changes their own password: click your name at the top right, then **Change password**. That signs out their other devices.
 
 ## Daily reports (21:00)
 

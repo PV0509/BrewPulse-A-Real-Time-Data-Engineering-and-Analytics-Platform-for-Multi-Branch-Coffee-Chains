@@ -9,7 +9,8 @@ PostgreSQL
   * place_order(), request_refund(), decide_refund(), create_branch(), create_branch_manager(),
     create_seller(), set_seller_active()
                      the same idea for orders, refunds, branches and staff
-  * app_backend      the role the web app connects as: it can read, log and call those
+  * telegram_*       which chat belongs to which account, one-time codes, refund messages sent
+  * app_backend      the role the web app and the Telegram bot connect as: it can read, log and call those
                      functions, but cannot write to orders or branches directly
 
 ClickHouse (query console)
@@ -89,6 +90,33 @@ CREATE TABLE IF NOT EXISTS refund_requests (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_one_pending_refund ON refund_requests (order_id) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS idx_refund_requests_branch ON refund_requests (branch_id, requested_at);
+
+-- Telegram bot. One chat per account; codes are stored hashed and work once.
+CREATE TABLE IF NOT EXISTS telegram_links (
+    user_id    INT         PRIMARY KEY REFERENCES app_users(user_id),
+    chat_id    BIGINT      NOT NULL UNIQUE,
+    alerts     BOOLEAN     NOT NULL DEFAULT TRUE,
+    linked_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS telegram_codes (
+    user_id     INT         PRIMARY KEY REFERENCES app_users(user_id),
+    code_hash   TEXT        NOT NULL UNIQUE,
+    expires_at  TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS telegram_refund_messages (
+    request_id  BIGINT  NOT NULL REFERENCES refund_requests(request_id),
+    user_id     INT     NOT NULL REFERENCES app_users(user_id),
+    chat_id     BIGINT  NOT NULL,
+    message_id  BIGINT  NOT NULL,
+    closed      BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (chat_id, message_id)
+);
+CREATE INDEX IF NOT EXISTS idx_telegram_refund_messages ON telegram_refund_messages (request_id);
+CREATE TABLE IF NOT EXISTS telegram_bot (
+    only_row  BOOLEAN     PRIMARY KEY CHECK (only_row),
+    username  TEXT        NOT NULL,
+    seen_at   TIMESTAMPTZ NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS audit_log (
     audit_id   BIGSERIAL PRIMARY KEY,
@@ -529,6 +557,7 @@ GRANT SELECT ON branches, employees, products, orders, order_items, order_deleti
 REVOKE UPDATE ON app_users FROM app_backend;
 GRANT SELECT, UPDATE (last_login_at, password_hash) ON app_users TO app_backend;
 GRANT SELECT, INSERT ON audit_log TO app_backend;
+GRANT SELECT, INSERT, UPDATE, DELETE ON telegram_links, telegram_codes, telegram_refund_messages, telegram_bot TO app_backend;
 GRANT USAGE ON SEQUENCE audit_log_audit_id_seq TO app_backend;
 GRANT EXECUTE ON FUNCTION delete_order(BIGINT, INT, TEXT) TO app_backend;
 GRANT EXECUTE ON FUNCTION place_order(INT, TEXT, JSONB, TEXT, INT) TO app_backend;

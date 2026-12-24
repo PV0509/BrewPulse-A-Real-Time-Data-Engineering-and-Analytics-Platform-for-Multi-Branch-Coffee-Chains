@@ -87,6 +87,10 @@ def _load(where, value):
     return (User(*row[:7]), row[7]) if row else (None, None)
 
 
+def user_by_id(user_id) -> User | None:
+    return _load("u.user_id = %s", user_id)[0]
+
+
 def audit(user_id, action, detail=None):
     try:
         with db().cursor() as cur:
@@ -134,8 +138,13 @@ def change_password(user: User, current: str, new: str):
     except HTTPException as exc:
         # 401 would tell the page that the session ended.
         raise HTTPException(400, "Current password is wrong") if exc.status_code == 401 else exc
+    if new == current:
+        raise HTTPException(400, "The new password must be different from the current one")
     with db().cursor() as cur:
         cur.execute("UPDATE app_users SET password_hash = %s WHERE user_id = %s", (hash_password(new), user.id))
+        # A chat someone else connected must not outlive the old password.
+        cur.execute("DELETE FROM telegram_links WHERE user_id = %s", (user.id,))
+        cur.execute("DELETE FROM telegram_codes WHERE user_id = %s", (user.id,))
     audit(user.id, "change_password")
 
 
