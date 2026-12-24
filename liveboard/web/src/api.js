@@ -3,6 +3,8 @@ import { DEMO_USERS, demoSnapshot, demoTrends } from './demo';
 
 export const forceDemo = new URLSearchParams(window.location.search).has('demo');
 
+const SIGNED_OUT = 'brewpulse:signed-out';
+
 /** fetch() for the BrewPulse API: JSON in/out, the CSRF header, readable errors. */
 export async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(path, {
@@ -16,6 +18,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (!res.ok) {
     const err = new Error(data?.error || data?.detail || `Request failed (${res.status})`);
     err.status = res.status;
+    // At sign-in a 401 is a wrong password; anywhere else the session has ended.
+    if (res.status === 401 && path !== '/api/login') window.dispatchEvent(new Event(SIGNED_OUT));
     err.offline = data == null; // no JSON at all: the API is not there (e.g. Vite without Docker)
     throw err;
   }
@@ -42,6 +46,25 @@ export function useSession() {
       .catch((e) => setState({ status: 'anon', user: null, demo: e.status !== 401 }));
   }, []);
 
+  // Every tab shares one sign-in, so another tab may have signed out or changed account.
+  const signedIn = state.status === 'user' && !state.demo;
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const ended = () => setState((s) => (s.status === 'user' ? { ...s, status: 'anon', user: null, notice: "You've been signed out. Please sign in again." } : s));
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      api('/api/me').then((user) => setState((s) => (s.user && s.user.id !== user.id ? { ...s, user } : s))).catch(() => {}); // a 401 raises SIGNED_OUT
+    };
+    window.addEventListener(SIGNED_OUT, ended);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener(SIGNED_OUT, ended);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [signedIn]);
+
   const login = useCallback(async (username, password) => {
     if (state.demo) {
       const user = DEMO_USERS.find((u) => u.username === username.trim().toLowerCase() && !u.off);
@@ -55,7 +78,7 @@ export function useSession() {
 
   const logout = useCallback(async () => {
     if (!state.demo) await api('/api/logout', { method: 'POST' }).catch(() => {});
-    setState((s) => ({ ...s, status: 'anon', user: null }));
+    setState((s) => ({ ...s, status: 'anon', user: null, notice: '' }));
   }, [state.demo]);
 
   // Reload the user, e.g. after adding a branch, so the branch picker knows about it.

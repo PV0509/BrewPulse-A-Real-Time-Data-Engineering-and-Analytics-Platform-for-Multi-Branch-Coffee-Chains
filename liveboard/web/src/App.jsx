@@ -51,8 +51,8 @@ export default function App() {
   if (session.status === 'loading') {
     return <div className="app"><div className="loading"><div className="cup" />Opening BrewPulse…</div></div>;
   }
-  if (session.status !== 'user') return <Login onLogin={session.login} demo={session.demo} />;
-  return <Board session={session} />;
+  if (session.status !== 'user') return <Login onLogin={session.login} demo={session.demo} notice={session.notice} />;
+  return <Board key={session.user.id} session={session} />;
 }
 
 function Board({ session }) {

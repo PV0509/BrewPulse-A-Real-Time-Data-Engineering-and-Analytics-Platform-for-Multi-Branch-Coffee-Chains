@@ -9,7 +9,7 @@ const QUICK = [
   { username: 'seller.rvf', icon: User, title: 'Seller · RVF', text: 'Take orders · view Riverside, last 7 days' },
 ];
 
-export default function Login({ onLogin, demo }) {
+export default function Login({ onLogin, demo, notice }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -35,6 +35,7 @@ export default function Login({ onLogin, demo }) {
             <div className="muted small">Operations for every coffee branch</div>
           </div>
         </div>
+        {notice && !error && <div className="form-info" role="status">{notice}</div>}
         <form onSubmit={submit}>
           <label className="field">
             <span>Username</span>
