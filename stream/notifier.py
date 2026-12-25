@@ -12,8 +12,9 @@ import html
 import time
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from common.config import env, setup_logging
+from common.config import BUSINESS_TZ, env, setup_logging
 from common.telegram import TOKEN, TelegramError, send
 from stream.kafka import ALERT_TOPIC, BatchConsumer, decode
 from telegram_bot import links
@@ -21,6 +22,34 @@ from telegram_bot import links
 log = setup_logging("notifier")
 CHAT = env("TELEGRAM_CHAT_ID", "")
 MAX_AGE = timedelta(minutes=60)     # after a long stop, do not send yesterday's news
+TZ = ZoneInfo(BUSINESS_TZ)
+
+# rule -> (title, what to do about it)
+WORDING = {
+    "LARGE_ORDER": ("Very large order", "Ask the branch if this order is real."),
+    "HEAVY_DISCOUNT": ("Very big discount", "Ask the staff member why they gave it."),
+    "REFUND_BURST": ("Many refunds in a short time", "Check these refunds with the staff member."),
+    "IMPOSSIBLE_TRAVEL": ("Loyalty card used in two places", "Someone may be sharing or copying this card."),
+    "STOCK_OUT": ("Out of stock", "Order more, or stop selling drinks that need it."),
+}
+
+
+def alert_text(alert, names):
+    """One alert as a short message: what happened, where, and what to do."""
+    esc = html.escape
+    title, advice = WORDING.get(alert["rule"], (alert["rule"].replace("_", " ").capitalize(), ""))
+    when = datetime.fromisoformat(alert["event_time"]).astimezone(TZ)
+    lines = [f"🚨 <b>{esc(title)}</b>", esc(alert.get("plain") or alert["message"]), ""]
+    if names.get("branch"):
+        lines.append(f"📍 {esc(names['branch'])}")
+    lines.append(f"🕒 {when:%H:%M, %d %b}")
+    if names.get("staff"):
+        lines.append(f"👤 {esc(names['staff'])}")
+    if names.get("order"):
+        lines.append(f"🧾 <code>{esc(names['order'])}</code>")
+    if advice:
+        lines += ["", f"👉 {esc(advice)}"]
+    return "\n".join(lines)
 
 
 class AlertNotifier(BatchConsumer):
@@ -41,9 +70,18 @@ class AlertNotifier(BatchConsumer):
             return
         log.info("HIGH %s: %s", alert["rule"], alert["message"])
         if TOKEN:
-            text = f"🚨 <b>HIGH · {html.escape(alert['rule'].replace('_', ' '))}</b>\n{html.escape(alert['message'])}"
-            for chat_id in self.chats(alert["branch_id"]):
-                self.send(chat_id, text)
+            chats = self.chats(alert["branch_id"])
+            if chats:
+                text = alert_text(alert, self.names(alert))
+                for chat_id in chats:
+                    self.send(chat_id, text)
+
+    def names(self, alert):
+        try:
+            return links.alert_names(alert["branch_id"], alert["order_id"], alert["employee_id"])
+        except Exception as exc:  # noqa: BLE001 - the alert still makes sense without them
+            log.warning("Names for the alert not readable: %s", str(exc)[:200])
+            return {}
 
     def chats(self, branch_id):
         found = [CHAT] if CHAT else []

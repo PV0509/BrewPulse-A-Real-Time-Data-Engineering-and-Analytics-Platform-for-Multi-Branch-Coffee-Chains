@@ -95,3 +95,13 @@ def alert_chats(branch_id: int) -> list[int]:
                          AND (u.role = 'super_admin' OR (u.role = 'branch_manager' AND u.branch_id = %s))""",
                     (branch_id,))
         return [r[0] for r in cur.fetchall()]
+
+
+def alert_names(branch_id: int, order_id: int, employee_id: int) -> dict:
+    """The names behind the ids in an alert; None where there is no such order or person."""
+    with db().cursor() as cur:
+        cur.execute("""SELECT (SELECT branch_name FROM branches WHERE branch_id = %s),
+                              (SELECT order_number FROM orders WHERE order_id = %s),
+                              (SELECT full_name FROM employees WHERE employee_id = %s)""",
+                    (branch_id, order_id, employee_id))
+        return dict(zip(("branch", "order", "staff"), cur.fetchone()))

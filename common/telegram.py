@@ -38,7 +38,7 @@ def call(method, http_timeout=10, **params):
 
 
 def send(chat_id, text, buttons=None, keyboard=None):
-    """Send an HTML message. buttons: rows of (label, callback data) under it. Returns the message id."""
+    """Send an HTML message. buttons: rows of (label, callback data or https page) under it. Returns the message id."""
     params = {"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
     if buttons:
         params["reply_markup"] = inline(buttons)
@@ -55,4 +55,6 @@ def send(chat_id, text, buttons=None, keyboard=None):
 
 
 def inline(buttons):
-    return {"inline_keyboard": [[{"text": t, "callback_data": d} for t, d in row] for row in buttons]}
+    """An https address opens as a Mini App inside Telegram; anything else comes back to the bot."""
+    return {"inline_keyboard": [[{"text": t, "web_app": {"url": d}} if d.startswith("https://") else
+                                 {"text": t, "callback_data": d} for t, d in row] for row in buttons]}

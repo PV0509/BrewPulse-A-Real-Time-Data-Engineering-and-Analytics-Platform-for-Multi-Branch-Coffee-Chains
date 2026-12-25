@@ -1,0 +1,15 @@
+/* Only what the phone page adds to styles.css. */
+.mini { padding: 14px 14px 110px; }
+.mini h1, .mini-center h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.mini h2 { margin: 22px 0 10px; font-size: 16px; font-weight: 600; }
+.mini > p { margin: 2px 0 0; }
+.mini .menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mini .menu-item, .mini .chip, .mini .icon-btn { touch-action: manipulation; }
+.mini .cart { max-height: none; margin-top: 10px; }
+.mini-chips { position: sticky; top: 0; z-index: 5; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 12px 14px; background: var(--bg); }
+.mini-chips .chip { flex: none; }
+.mini-bar { position: fixed; z-index: 6; inset: auto 0 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line-strong); }
+.mini-center { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
+.mini-center p { margin: 0; }
+.mini-tick { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; color: #fff; background: var(--ok); }
+.mini-paid { margin-bottom: 14px !important; font-size: 28px; font-weight: 600; } .mini-paid small { font-size: 14px; font-weight: 400; color: var(--muted); }

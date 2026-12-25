@@ -12,12 +12,14 @@
   .\scripts\brewpulse.ps1 users                  # list the login accounts
   .\scripts\brewpulse.ps1 logs stream            # follow one service's logs
   .\scripts\brewpulse.ps1 web                    # React dev server with hot reload (needs Node)
+  .\scripts\brewpulse.ps1 phone                  # public link, so sellers can open the photo menu in Telegram
+  .\scripts\brewpulse.ps1 phone-off              # close that public link
   .\scripts\brewpulse.ps1 down                   # stop (keeps data)
   .\scripts\brewpulse.ps1 reset                  # stop and DELETE all volumes
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('up', 'down', 'status', 'scenario', 'batch', 'report', 'users', 'logs', 'web', 'reset', 'help')]
+    [ValidateSet('up', 'down', 'status', 'scenario', 'batch', 'report', 'users', 'logs', 'web', 'phone', 'phone-off', 'reset', 'help')]
     [string]$Command = 'help',
     [Parameter(Position = 1)]
     [string]$Arg
@@ -76,10 +78,17 @@ switch ($Command) {
         Show-Urls
         Write-Host '  Metabase provisions its dashboards ~1-2 minutes after it starts (metabase-init).'
     }
-    'down' { docker compose down }
+    'phone' {
+        docker compose --profile phone up -d --no-deps miniapp tunnel
+        if ($LASTEXITCODE -ne 0) { throw 'The public link did not start' }
+        Write-Step 'The order page (and only that page) is now public. In Telegram, a seller presses New order.'
+        Write-Step 'Close it with: .\scripts\brewpulse.ps1 phone-off'
+    }
+    'phone-off' { docker compose --profile phone rm -sf tunnel }
+    'down' { docker compose --profile phone down }
     'reset' {
         $answer = Read-Host 'This deletes ALL BrewPulse data volumes. Type YES to continue'
-        if ($answer -eq 'YES') { docker compose down -v } else { Write-Host 'Cancelled.' }
+        if ($answer -eq 'YES') { docker compose --profile phone down -v } else { Write-Host 'Cancelled.' }
     }
     'status' {
         docker compose ps --format 'table {{.Name}}\t{{.State}}\t{{.Status}}'

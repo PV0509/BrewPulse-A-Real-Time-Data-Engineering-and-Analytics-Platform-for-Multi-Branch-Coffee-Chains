@@ -220,6 +220,25 @@ services:
     depends_on:
       app-init: {condition: service_completed_successfully}
 
+  # The order page sellers open inside Telegram. Only this small service is ever made public.
+  miniapp:
+    <<: *python
+    container_name: brewpulse-miniapp
+    command: ["uvicorn", "telegram_bot.miniapp:app", "--host", "0.0.0.0", "--port", "8060"]
+    ports: ["127.0.0.1:8060:8060"]
+    depends_on:
+      app-init: {condition: service_completed_successfully}
+
+  # A free public https address for the order page. Off unless asked for: scripts/brewpulse.ps1 phone
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0
+    container_name: brewpulse-tunnel
+    profiles: [phone]
+    restart: "no"
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "--url", "http://miniapp:8060"]
+    depends_on: [miniapp]
+    networks: [brewpulse]
+
   simulator:
     <<: *python
     container_name: brewpulse-simulator

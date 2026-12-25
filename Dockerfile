@@ -7,7 +7,7 @@ WORKDIR /web
 COPY liveboard/web/package.json liveboard/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY liveboard/web ./
-RUN npm run build   # writes to /static/dist (outDir ../static/dist)
+RUN npm run build   # writes to /static/dist and /static/mini
 
 # --- Stage 2: Python runtime -----------------------------------------------
 FROM python:3.12-slim
@@ -25,6 +25,7 @@ COPY batch ./batch
 COPY liveboard/*.py ./liveboard/
 COPY liveboard/static/index.html ./liveboard/static/index.html
 COPY --from=web /static/dist ./liveboard/static/dist
+COPY --from=web /static/mini ./liveboard/static/mini
 COPY metabase ./metabase
 COPY cdc ./cdc
 COPY access ./access

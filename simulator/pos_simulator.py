@@ -83,6 +83,8 @@ class Simulator:
             self.staff = {}
             for b, e in cur.fetchall():
                 self.staff.setdefault(b, []).append(e)
+            cur.execute("SELECT branch_id, city FROM branches")
+            self.city = dict(cur.fetchall())
             cur.execute("SELECT customer_id, home_branch_id FROM customers")
             self.customers = {}
             for c, b in cur.fetchall():
@@ -106,8 +108,10 @@ class Simulator:
         if self.rng.random() > 0.55:
             return None
         pool = self.customers.get(branch_id) if self.rng.random() < 0.8 else None
-        pool = pool or [c for cs in self.customers.values() for c in cs]
-        return self.rng.choice(pool)
+        # Visitors come from the same city. From anywhere, ordinary customers would seem to cross the
+        # country in minutes and raise IMPOSSIBLE_TRAVEL; only the scenario should do that.
+        pool = pool or [c for b, cs in self.customers.items() if self.city.get(b) == self.city[branch_id] for c in cs]
+        return self.rng.choice(pool) if pool else None
 
     def basket(self):
         n = self.rng.choices([1, 2, 3, 4], [0.55, 0.28, 0.12, 0.05])[0]

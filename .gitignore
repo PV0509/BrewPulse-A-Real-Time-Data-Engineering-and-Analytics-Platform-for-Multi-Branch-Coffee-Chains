@@ -6,4 +6,5 @@ __pycache__/
 .venv/
 node_modules/
 liveboard/static/dist/
+liveboard/static/mini/
 reports_out/

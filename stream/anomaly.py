@@ -56,6 +56,7 @@ class Alert:
     metric: float = 0.0
     threshold: float = 0.0
     key: str = ""
+    plain: str = ""       # the same thing in everyday words, for Telegram (HIGH alerts only)
     detected_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     @property
@@ -70,7 +71,7 @@ class Alert:
             "event_time": self.event_time.isoformat(), "rule": self.rule, "severity": self.severity,
             "branch_id": self.branch_id, "order_id": self.order_id, "employee_id": self.employee_id,
             "customer_id": self.customer_id, "metric": float(self.metric), "threshold": float(self.threshold),
-            "message": self.message,
+            "message": self.message, "plain": self.plain,
         }
 
 
@@ -211,10 +212,14 @@ class AnomalyEngine:
         stats = self.order_stats[branch_id]
         mean, std = stats.mean_std()
         label = self._branch_label(branch_id)
+        plain = f"One order came to ${total:,.2f}."
+        if len(stats) >= self.s.min_history:
+            plain += f" A normal order here is about ${mean:,.2f}."
         if total >= self.s.large_order_absolute:
             alerts.append(Alert("LARGE_ORDER", "high", when,
                                 f"{label}: order of ${total:,.2f} is above the ${self.s.large_order_absolute:,.0f} hard limit",
-                                branch_id, order_id, employee_id, customer_id, total, self.s.large_order_absolute))
+                                branch_id, order_id, employee_id, customer_id, total, self.s.large_order_absolute,
+                                plain=plain))
         elif len(stats) >= self.s.min_history and std > 0 and total >= self.s.large_order_floor:
             z = (total - mean) / std
             if z >= self.s.zscore_threshold:
@@ -223,7 +228,7 @@ class AnomalyEngine:
                                     f"{label}: order of ${total:,.2f} is {z:.1f} standard deviations above "
                                     f"the branch average of ${mean:,.2f}",
                                     branch_id, order_id, employee_id, customer_id, round(z, 2),
-                                    self.s.zscore_threshold))
+                                    self.s.zscore_threshold, plain=plain))
         stats.add(total)
 
         if subtotal > 0 and discount / subtotal >= self.s.discount_ratio:
@@ -232,7 +237,8 @@ class AnomalyEngine:
             alerts.append(Alert("HEAVY_DISCOUNT", sev, when,
                                 f"{label}: {ratio:.0%} discount (${discount:,.2f} off ${subtotal:,.2f})",
                                 branch_id, order_id, employee_id, customer_id, round(ratio, 3),
-                                self.s.discount_ratio))
+                                self.s.discount_ratio,
+                                plain=f"A ${subtotal:,.2f} order got ${discount:,.2f} off ({ratio:.0%} discount)."))
         return alerts
 
     def _check_travel(self, order_id, branch_id, employee_id, customer_id, when):
@@ -255,11 +261,14 @@ class AnomalyEngine:
             return alerts
         speed = km / max(minutes / 60, 1 / 60)  # at least one minute apart
         if speed > self.s.travel_max_kmh:
+            gap = "less than a minute" if minutes < 1 else f"about {minutes:.0f} min"
             alerts.append(Alert("IMPOSSIBLE_TRAVEL", "high", when,
                                 f"Loyalty card #{customer_id} used at {a['code']} then {b['code']} "
                                 f"{minutes:.0f} min later ({km:,.0f} km, would need {speed:,.0f} km/h)",
                                 branch_id, order_id, employee_id, customer_id, round(speed), self.s.travel_max_kmh,
-                                key=f"{prev_order}>{order_id}"))
+                                key=f"{prev_order}>{order_id}",
+                                plain=f"The same loyalty card was used at {a['name']} and at {b['name']}, "
+                                      f"{gap} apart. These branches are {km:,.0f} km from each other."))
         return alerts
 
     def _check_refund(self, order_id, branch_id, employee_id, customer_id, status, total, when):
@@ -278,7 +287,9 @@ class AnomalyEngine:
                                 f"{label}: employee {employee_id} refunded/voided {len(q)} orders "
                                 f"within {self.s.refund_burst_window_min} minutes",
                                 branch_id, order_id, employee_id, customer_id, len(q), self.s.refund_burst_count,
-                                key=f"{employee_id}|{bucket}"))
+                                key=f"{employee_id}|{bucket}",
+                                plain=f"{len(q)} orders by the same staff member were refunded or cancelled "
+                                      f"within {self.s.refund_burst_window_min} minutes."))
         return alerts
 
     # ----------------------------------------------------------------- items
@@ -317,7 +328,8 @@ class AnomalyEngine:
             return [Alert("STOCK_OUT", "high", when,
                           f"{label}: {name} is out of stock ({qty_now})",
                           branch_id, 0, 0, 0, float(qty_now), 0,
-                          key=f"{branch_id}|{ingredient_id}|{when.isoformat()}")]
+                          key=f"{branch_id}|{ingredient_id}|{when.isoformat()}",
+                          plain=f"{name} has run out.")]
         if qty_now < rop <= qty_before:
             return [Alert("LOW_STOCK", "medium", when,
                           f"{label}: {name} fell below its reorder point "

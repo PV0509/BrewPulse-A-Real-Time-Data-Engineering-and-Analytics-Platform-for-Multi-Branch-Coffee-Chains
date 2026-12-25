@@ -144,14 +144,27 @@ A quick view on the phone, with the same rules as the website (`telegram_bot/`).
 
 | Role | In Telegram |
 |---|---|
-| Seller | their own sales today, the branch's latest orders, request a refund |
-| Branch manager | the same view, HIGH alerts, refund requests with **Approve** and **Reject** buttons |
+| Seller | **New order** (tap the items, check, then Cash or QR), their own sales today, the branch's latest orders, request a refund |
+| Branch manager | the branch's sales today and latest orders, HIGH alerts in plain words, refund requests with **Approve** and **Reject** buttons |
 | Super admin | the same for every branch |
 
 1. Create a bot with @BotFather and put its token in `.env` as `TELEGRAM_BOT_TOKEN`, then run `.\scripts\brewpulse.ps1 up`.
 2. Each person signs in on the website, clicks their name at the top right, picks **Telegram** and sends the one-time code to the bot. Nobody types a password in Telegram.
 
 A Telegram chat is connected to one account at a time. Switching an account off or changing its password disconnects it. The bot asks Telegram for messages, so it needs internet but no public address. Two running copies cannot share a token.
+
+### Photo menu in Telegram (Mini App)
+
+Telegram only opens pages that have a public https address, so the photo menu needs one more command:
+
+```powershell
+.\scripts\brewpulse.ps1 phone        # start a temporary public link (Cloudflare quick tunnel)
+.\scripts\brewpulse.ps1 phone-off    # close it
+```
+
+**New order** then shows **Open the menu**: the website's photo menu, on the phone. Without the link, sellers order with buttons in the chat. The address changes at every start, so press **New order** again after a restart.
+
+Only `telegram_bot/miniapp.py` is reachable from outside, not the website or the databases. Every request must carry Telegram's signature and come from a chat connected to an active seller.
 
 ## Staff accounts
 

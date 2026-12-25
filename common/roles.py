@@ -23,6 +23,7 @@ PERMISSIONS = {
     "all_branches": {"super_admin"},
     "view_orders": {"super_admin", "branch_manager", "seller"},
     "take_orders": {"super_admin", "branch_manager", "seller"},
+    "take_orders_telegram": {"seller"},     # managers and the super admin order on the website
     "request_refund": {"seller"},
     "decide_refund": {"super_admin", "branch_manager"},
     "manage_staff": {"super_admin", "branch_manager"},
