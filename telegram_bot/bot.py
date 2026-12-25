@@ -153,12 +153,15 @@ def review_view(cart):
 
 def miniapp_url():
     """Where Telegram can open the photo menu, or None while there is no public link.
-    The free tunnel gets a new address at every start, so it is asked each time."""
+    The free tunnel gets a new address at every start, so it is asked each time. After an internet
+    cut it still names its old, dead address, so /ready (503 when disconnected) is checked first."""
     fixed = env("MINIAPP_URL", "")
     if fixed:
         return fixed if fixed.startswith("https://") else None
     try:
-        with urllib.request.urlopen(env("TUNNEL_INFO_URL", "http://tunnel:2000/quicktunnel"), timeout=2) as response:
+        info = env("TUNNEL_INFO_URL", "http://tunnel:2000/quicktunnel")
+        urllib.request.urlopen(info.rsplit("/", 1)[0] + "/ready", timeout=2).close()
+        with urllib.request.urlopen(info, timeout=2) as response:
             host = json.loads(response.read()).get("hostname")
         return f"https://{host}" if host else None
     except (OSError, ValueError):

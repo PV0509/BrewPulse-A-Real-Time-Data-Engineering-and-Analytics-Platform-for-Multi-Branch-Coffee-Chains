@@ -79,7 +79,9 @@ switch ($Command) {
         Write-Host '  Metabase provisions its dashboards ~1-2 minutes after it starts (metabase-init).'
     }
     'phone' {
-        docker compose --profile phone up -d --no-deps miniapp tunnel
+        docker compose --profile phone up -d --no-deps miniapp
+        # Always a new tunnel: after an internet cut the old one keeps running, but its link is dead.
+        docker compose --profile phone up -d --no-deps --force-recreate tunnel
         if ($LASTEXITCODE -ne 0) { throw 'The public link did not start' }
         Write-Step 'The order page (and only that page) is now public. In Telegram, a seller presses New order.'
         Write-Step 'Close it with: .\scripts\brewpulse.ps1 phone-off'
